@@ -1,0 +1,1 @@
+data="dns_mode=hostname setGlobalSetting(private_dns_mode=hostname) OK; setGlobalSetting(private_dns_specifier=family.cloudflare-dns.com) OK; readback mode=PROVIDER_HOSTNAME host=family.cloudflare-dns.com"

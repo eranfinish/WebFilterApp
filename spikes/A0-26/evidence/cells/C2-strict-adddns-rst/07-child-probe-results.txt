@@ -1,0 +1,6 @@
+--------- beginning of main
+11-22 19:02:27.563  5407  5634 I A026P   : op=resolve uid=1010236 -> FAIL name=en.wikipedia.org ms=4251 UnknownHostException: Unable to resolve host "en.wikipedia.org": No address associated with hostname
+11-22 19:02:28.404  5407  5678 I A026P   : op=resolve uid=1010236 -> FAIL name=example.org ms=1 UnknownHostException: Unable to resolve host "example.org": No address associated with hostname
+11-22 19:02:34.214  5407  5691 I A026P   : op=resolve uid=1010236 -> FAIL name=malware.testcategory.com ms=4259 UnknownHostException: Unable to resolve host "malware.testcategory.com": No address associated with hostname
+11-22 19:02:39.192  5407  5724 I A026P   : op=resolve uid=1010236 -> FAIL name=x1795374143.example.org ms=4250 UnknownHostException: Unable to resolve host "x1795374143.example.org": No address associated with hostname
+11-22 19:02:39.806  5407  5748 I A026P   : op=raw uid=1010236 -> FAIL ConnectException: failed to connect to /1.1.1.3 (port 853) from /10.8.0.2 (port 57164) after 5000ms: isConnected failed: ECONNREFUSED (Connection refused) after 1 ms

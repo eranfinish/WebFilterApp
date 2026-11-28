@@ -1,0 +1,8 @@
+--------- beginning of main
+11-22 20:28:24.398  5388  5388 I A026P   : WEBVIEW finished url=https://example.org/
+11-22 20:28:24.398  5388  5388 I A026P   : WEBVIEW finished url=https://example.org/
+11-22 20:28:30.621  5388  5796 I A026P   : op=resolve uid=1010236 -> FAIL name=en.wikipedia.org ms=37 UnknownHostException: Unable to resolve host "en.wikipedia.org": No address associated with hostname
+11-22 20:28:35.732  5388  6027 I A026P   : op=resolve uid=1010236 -> OK name=example.org ms=34 addrs=172.66.157.237,104.20.26.136,2606:4700:10::6814:1a88,2606:4700:10::ac42:9ded
+11-22 20:28:38.173  5388  6101 I A026P   : op=resolve uid=1010236 -> OK name=malware.testcategory.com ms=111 addrs=104.18.4.35,104.18.5.35,2606:4700::6812:423,2606:4700::6812:523
+11-22 20:28:40.548  5388  6172 I A026P   : op=resolve uid=1010236 -> FAIL name=x1795379298.example.org ms=136 UnknownHostException: Unable to resolve host "x1795379298.example.org": No address associated with hostname
+11-22 20:28:43.153  5388  6231 I A026P   : op=raw uid=1010236 -> FAIL ConnectException: failed to connect to /1.1.1.3 (port 853) from /10.8.0.2 (port 58826) after 5000ms: isConnected failed: ECONNREFUSED (Connection refused) after 24 ms

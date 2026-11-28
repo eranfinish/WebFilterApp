@@ -1,0 +1,1 @@
+data="set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true"

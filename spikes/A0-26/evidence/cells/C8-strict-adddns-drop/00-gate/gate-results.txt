@@ -1,0 +1,2 @@
+op=resolve uid=10236 -> OK name=example.org ms=350 addrs=172.66.157.237,104.20.26.136,2606:4700:10::6814:1a88,2606:4700:10::ac42:9ded
+op=resolve uid=10236 -> OK name=malware.testcategory.com ms=668 addrs=0.0.0.0,::

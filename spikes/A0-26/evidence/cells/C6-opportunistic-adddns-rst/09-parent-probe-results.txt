@@ -1,0 +1,4 @@
+--------- beginning of main
+11-22 20:29:10.725  3632  6559 I A026P   : op=resolve uid=10236 -> OK name=malware.testcategory.com ms=63 addrs=104.18.4.35,104.18.5.35,2606:4700::6812:423,2606:4700::6812:523
+11-22 20:29:13.227  3632  6708 I A026P   : op=resolve uid=10236 -> OK name=en.wikipedia.org ms=34 addrs=185.15.59.224,2a02:ec80:300:ed1a::1
+11-22 20:29:15.616  3632  6804 I A026P   : op=resolve uid=10236 -> OK name=example.org ms=31 addrs=172.66.157.237,104.20.26.136,2606:4700:10::ac42:9ded,2606:4700:10::6814:1a88

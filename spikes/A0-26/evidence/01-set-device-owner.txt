@@ -1,0 +1,23 @@
+# set-device-owner
+
+Exception occurred while executing 'set-device-owner':
+java.lang.IllegalStateException: Not allowed to set the device owner because there are already some accounts on the device.
+	at com.android.server.wm.Task$$ExternalSyntheticBUOutline4.m(R8$$SyntheticClass:0)
+	at com.android.server.devicepolicy.DevicePolicyManagerService.enforceCanSetDeviceOwnerLocked(DevicePolicyManagerService.java:10610)
+	at com.android.server.devicepolicy.DevicePolicyManagerService.setDeviceOwner(DevicePolicyManagerService.java:9323)
+	at com.android.server.devicepolicy.DevicePolicyManagerServiceShellCommand.runSetDeviceOwner(DevicePolicyManagerServiceShellCommand.java:286)
+	at com.android.server.devicepolicy.DevicePolicyManagerServiceShellCommand.onCommand(DevicePolicyManagerServiceShellCommand.java:106)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:39)
+	at com.android.server.devicepolicy.DevicePolicyManagerService.onShellCommand(DevicePolicyManagerService.java:11030)
+	at android.os.Binder.shellCommand(Binder.java:1088)
+	at android.os.Binder.onTransact(Binder.java:946)
+	at android.app.admin.IDevicePolicyManager$Stub.onTransact(IDevicePolicyManager.java:6772)
+	at android.os.Binder.execTransactInternal(Binder.java:1369)
+	at android.os.Binder.execTransact(Binder.java:1323)
+-- list-owners
+-- pm list users
+Users:
+	UserInfo{0:Owner:4c13} running
+-- status (user 0)
+data="EXC java.lang.SecurityException: Calling identity is not authorized"

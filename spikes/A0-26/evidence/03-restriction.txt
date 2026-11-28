@@ -1,0 +1,5 @@
+# DISALLOW_CONFIG_PRIVATE_DNS (DO, user 0) - set after the first DNS baseline
+-- baseline Private DNS before any DO change: mode=null specifier=null
+data="added DISALLOW_CONFIG_PRIVATE_DNS; readback=true"
+      disallow_config_private_dns
+    disallow_config_private_dns

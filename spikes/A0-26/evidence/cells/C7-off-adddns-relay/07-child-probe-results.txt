@@ -1,0 +1,7 @@
+--------- beginning of main
+11-22 21:05:47.583  5393  5393 I A026P   : WEBVIEW finished url=https://example.org/
+11-22 21:05:48.326  5393  5640 I A026P   : op=resolve uid=1010236 -> FAIL name=en.wikipedia.org ms=28 UnknownHostException: Unable to resolve host "en.wikipedia.org": No address associated with hostname
+11-22 21:05:50.158  5393  5738 I A026P   : op=resolve uid=1010236 -> OK name=example.org ms=86 addrs=172.66.157.237,104.20.26.136,2606:4700:10::ac42:9ded,2606:4700:10::6814:1a88
+11-22 21:05:51.773  5393  5801 I A026P   : op=resolve uid=1010236 -> OK name=malware.testcategory.com ms=40 addrs=104.18.5.35,104.18.4.35,2606:4700::6812:523,2606:4700::6812:423
+11-22 21:05:53.266  5393  5821 I A026P   : op=resolve uid=1010236 -> FAIL name=x1795381546.example.org ms=20 UnknownHostException: Unable to resolve host "x1795381546.example.org": No address associated with hostname
+11-22 21:05:54.616  5393  5843 I A026P   : op=raw uid=1010236 -> CONNECTED in 28 ms

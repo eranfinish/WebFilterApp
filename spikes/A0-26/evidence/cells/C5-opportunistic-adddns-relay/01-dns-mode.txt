@@ -1,0 +1,1 @@
+data="dns_mode=opportunistic setGlobalSetting(private_dns_mode=opportunistic) OK; specifier not set; readback mode=OPPORTUNISTIC host=family.cloudflare-dns.com"

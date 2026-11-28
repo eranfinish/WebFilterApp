@@ -1,0 +1,15 @@
+--------- beginning of main
+11-22 19:02:03.920  2933  2933 I A026    : onCreate pid=2933 uptimeMs=81960 wall=1795374123920
+11-22 19:02:03.921  2933  2933 I A026    : onStartCommand startId=1 flags=0 running=false wall=1795374123921
+11-22 19:02:03.923  4964  4964 I A026    : op=lockdown_on user=UserHandle{10} -> set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true
+11-22 19:02:03.930  2933  2933 I A026    : config dot853=rst addDns=true dohNames=false dohIp=false sni=false dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=81969
+11-22 19:02:03.951  2933  2933 I A026    : establish ok pid=2933 uptimeMs=81990 wall=1795374123951 addDns=true
+11-22 19:02:04.065  2933  5029 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-22 19:02:04.069  2933  5029 I A026    : upstream dns resolved /10.0.2.3 uptimeMs=82109
+11-22 19:02:04.109  2933  5029 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-22 19:02:04.168  2933  5029 I A026    : A026 syn 1.0.0.3:853 srcPort=49870
+11-22 19:02:04.168  2933  5029 I A026    : A026 refused syn port=853 mode=rst src=49870
+11-22 19:02:04.173  2933  5029 I A026    : A026 syn 1.1.1.3:853 srcPort=58224
+11-22 19:02:04.173  2933  5029 I A026    : A026 refused syn port=853 mode=rst src=58224
+11-22 19:02:04.257  4964  4964 I A026    : op=start user=UserHandle{10} -> startService requested wall=1795374124257
+11-22 19:02:04.261  2933  2933 I A026    : onStartCommand startId=2 flags=0 running=true wall=1795374124261

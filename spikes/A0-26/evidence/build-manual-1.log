@@ -1,0 +1,22 @@
+== compile app main
+app\src\main\java\com\webfilter\spike\a026\vpn\TunVpnService.kt:144:22: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+        for (n in cm.allNetworks) {
+                     ^^^^^^^^^^^
+== compile app unit tests
+== run unit tests
+JUnit version 4.13.2
+......................................
+Time: 0.51
+
+OK (38 tests)
+
+== compile probe
+probe\src\main\java\com\webfilter\spike\a026\probe\ProbeReceiver.kt:343:19: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+        return cm.allNetworks.joinToString(" | ") { n ->
+                  ^^^^^^^^^^^
+probe\src\main\java\com\webfilter\spike\a026\probe\ProbeReceiver.kt:349:84: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+    private fun pickNets(cm: ConnectivityManager, sel: String): List<Network> = cm.allNetworks.filter { n ->
+                                                                                   ^^^^^^^^^^^
+== dex + package app
+app/src/main/AndroidManifest.xml: error: <manifest> must have a 'package' attribute.
+app/src/main/AndroidManifest.xml:3: error: <manifest> tag is missing 'package' attribute.

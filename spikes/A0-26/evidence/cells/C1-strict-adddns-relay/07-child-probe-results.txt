@@ -1,0 +1,6 @@
+--------- beginning of main
+11-22 18:59:50.195  5437  5752 I A026P   : op=resolve uid=1010236 -> OK name=en.wikipedia.org ms=197 addrs=185.15.59.224,2a02:ec80:300:ed1a::1
+11-22 18:59:51.652  5437  5784 I A026P   : op=resolve uid=1010236 -> OK name=example.org ms=23 addrs=104.20.26.136,172.66.157.237,2606:4700:10::6814:1a88,2606:4700:10::ac42:9ded
+11-22 18:59:53.278  5437  5811 I A026P   : op=resolve uid=1010236 -> OK name=malware.testcategory.com ms=17 addrs=0.0.0.0,::
+11-22 18:59:54.761  5437  5826 I A026P   : op=resolve uid=1010236 -> FAIL name=x1795373989.example.org ms=16 UnknownHostException: Unable to resolve host "x1795373989.example.org": No address associated with hostname
+11-22 18:59:56.103  5437  5838 I A026P   : op=raw uid=1010236 -> CONNECTED in 14 ms

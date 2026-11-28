@@ -1,0 +1,27 @@
+--------- beginning of main
+11-22 21:02:58.024  2974  4986 I A026    : A026 dns qname=clients3.google.com dst=10.8.0.1:53
+11-22 21:02:58.031  2974  4986 I A026    : A026 dns qname=clients3.google.com dst=10.8.0.1:53
+11-22 21:02:58.082  2974  4986 I A026    : A026 syn 142.250.75.46:443 srcPort=54510
+11-22 21:02:58.696  2974  4986 I A026    : A026 syn 142.250.75.46:443 srcPort=54516
+11-22 21:02:58.724  2974  4986 I A026    : A026 dns qname=en.wikipedia.org dst=10.8.0.1:53
+11-22 21:02:58.725  2974  4986 I A026    : A026 dns blocked name=en.wikipedia.org
+11-22 21:02:58.726  2974  4986 I A026    : A026 dns qname=en.wikipedia.org dst=10.8.0.1:53
+11-22 21:02:58.726  2974  4986 I A026    : A026 dns blocked name=en.wikipedia.org
+11-22 21:02:58.995  2974  4986 I A026    : A026 syn 142.250.75.46:443 srcPort=54526
+11-22 21:02:59.350  2974  4986 I A026    : A026 syn 10.8.0.1:853 srcPort=50310
+11-22 21:02:59.372  2974  4986 I A026    : A026 dot sni=none dst=10.8.0.1:853 168296450:50310>168296449:853
+11-22 21:03:00.028  2974  4986 I A026    : A026 syn 142.250.75.46:443 srcPort=54538
+11-22 21:03:00.741  2974  4986 I A026    : A026 dns qname=example.org dst=10.8.0.1:53
+11-22 21:03:00.746  2974  4986 I A026    : A026 dns qname=example.org dst=10.8.0.1:53
+11-22 21:03:00.983  2974  4986 I A026    : A026 dns qname=www.googleapis.com dst=10.8.0.1:53
+11-22 21:03:00.991  2974  4986 I A026    : A026 dns qname=www.googleapis.com dst=10.8.0.1:53
+11-22 21:03:01.084  2974  4986 I A026    : A026 syn 172.217.119.4:443 srcPort=39218
+11-22 21:03:02.644  2974  4986 I A026    : A026 dot flow-close 168296450:50310>168296449:853 up=228 down=0
+11-22 21:03:02.763  2974  4986 I A026    : A026 dns qname=malware.testcategory.com dst=10.8.0.1:53
+11-22 21:03:02.768  2974  4986 I A026    : A026 dns qname=malware.testcategory.com dst=10.8.0.1:53
+11-22 21:03:04.356  2974  4986 I A026    : A026 dns qname=x1795381378.example.org dst=10.8.0.1:53
+11-22 21:03:04.359  2974  4986 I A026    : A026 dns qname=x1795381378.example.org dst=10.8.0.1:53
+11-22 21:03:05.802  2974  4986 I A026    : A026 syn 1.1.1.3:853 srcPort=40534
+11-22 21:03:06.321  2974  4986 I A026    : A026 dot flow-close 168296450:40534>16843011:853 up=0 down=0
+11-22 21:03:13.980  4744  4744 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-22 21:03:14.482  2974  2974 I A026    : STATS pid=2974 running=true dns_blocked=2 dns_qname_seen=16 dns_relayed=14 dot853_no_sni=3 tcp853_relayed=5 tcp_client_rst=4 tcp_closed=9 tcp_connect_fail=1 tcp_connect_ok=11 tcp_in_bytes_accepted=69 tcp_out_bytes_sent=15809 tcp_rst_sent=2 tcp_syn=12 tcp_upstream_write_err=1 udp443_rejected=2 udp_in=14 udp_out=14 v6_rejected=16 relayed853[flows=5 up=684 down=0]

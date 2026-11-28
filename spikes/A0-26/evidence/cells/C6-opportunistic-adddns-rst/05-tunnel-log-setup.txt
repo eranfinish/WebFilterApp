@@ -1,0 +1,33 @@
+--------- beginning of main
+11-22 20:27:54.442  3008  3008 I A026    : onCreate pid=3008 uptimeMs=160578 wall=1795379274442
+11-22 20:27:54.442  3008  3008 I A026    : onStartCommand startId=1 flags=0 running=false wall=1795379274442
+11-22 20:27:54.493  3008  3008 I A026    : config dot853=rst addDns=true dohNames=false dohIp=false sni=false dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=160629
+11-22 20:27:54.506  4189  4189 I A026    : op=lockdown_on user=UserHandle{10} -> set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true
+11-22 20:27:54.923  3008  3008 I A026    : establish ok pid=3008 uptimeMs=161059 wall=1795379274923 addDns=true
+11-22 20:27:55.462  3008  4751 I A026    : A026 syn 10.8.0.1:853 srcPort=33992
+11-22 20:27:55.462  3008  4751 I A026    : A026 refused syn port=853 mode=rst src=33992
+11-22 20:27:55.624  3008  4751 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-22 20:27:55.633  3008  4751 I A026    : upstream dns resolved /10.0.2.3 uptimeMs=161767
+11-22 20:27:55.727  3008  4751 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-22 20:27:55.865  3008  4751 I A026    : A026 syn 142.250.75.123:443 srcPort=58342
+11-22 20:27:55.969  3008  4751 I A026    : A026 syn 10.8.0.1:853 srcPort=33998
+11-22 20:27:55.969  3008  4751 I A026    : A026 refused syn port=853 mode=rst src=33998
+11-22 20:27:56.156  4189  4189 I A026    : op=start user=UserHandle{10} -> startService requested wall=1795379276156
+11-22 20:27:56.169  3008  3008 I A026    : onStartCommand startId=2 flags=0 running=true wall=1795379276169
+11-22 20:27:56.394  3008  4751 I A026    : A026 dns qname=www.googleapis.com dst=10.8.0.1:53
+11-22 20:27:56.398  3008  4751 I A026    : A026 dns qname=www.googleapis.com dst=10.8.0.1:53
+11-22 20:27:56.669  3008  4751 I A026    : A026 syn 172.217.113.4:443 srcPort=34316
+11-22 20:27:57.523  3008  4751 I A026    : A026 dns qname=android.googleapis.com dst=10.8.0.1:53
+11-22 20:27:57.632  3008  4751 I A026    : A026 dns qname=android.googleapis.com dst=10.8.0.1:53
+11-22 20:27:57.778  3008  4751 I A026    : A026 syn 172.217.116.4:443 srcPort=45918
+11-22 20:27:58.037  3008  4751 I A026    : A026 dns qname=play-fe.googleapis.com dst=10.8.0.1:53
+11-22 20:27:58.040  3008  4751 I A026    : A026 dns qname=play-fe.googleapis.com dst=10.8.0.1:53
+11-22 20:27:58.148  3008  4751 I A026    : A026 syn 142.250.75.142:443 srcPort=42860
+11-22 20:27:58.263  3008  4751 I A026    : A026 syn 142.250.75.142:443 srcPort=42872
+11-22 20:27:59.394  3008  4751 I A026    : A026 dns qname=connectivitycheck.gstatic.com dst=10.8.0.1:53
+11-22 20:27:59.397  3008  4751 I A026    : A026 dns qname=connectivitycheck.gstatic.com dst=10.8.0.1:53
+11-22 20:27:59.451  3008  4751 I A026    : A026 syn 142.251.150.120:443 srcPort=50998
+11-22 20:28:00.518  3008  4751 I A026    : A026 dns qname=digitalassetlinks.googleapis.com dst=10.8.0.1:53
+11-22 20:28:00.520  3008  4751 I A026    : A026 dns qname=digitalassetlinks.googleapis.com dst=10.8.0.1:53
+11-22 20:28:01.004  3008  4751 I A026    : A026 syn 172.217.115.4:443 srcPort=45270
+11-22 20:28:05.600  3008  4751 I A026    : A026 syn 172.217.113.4:443 srcPort=52838

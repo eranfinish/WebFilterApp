@@ -1,0 +1,25 @@
+# DO set; status user 0
+data="user=UserHandle{0} owner=true profileOwner=false alwaysOnPkg=null lockdown=false privateDnsMode=OPPORTUNISTIC pid=3811"
+# create_child (DO, user 0)
+data="createAndManageUser -> UserHandle{10}"
+-- pm list users
+Users:
+	UserInfo{0:Owner:4c13} running
+	UserInfo{10:A026 child:400}
+-- list-owners
+User 0: admin=com.webfilter.spike.a026/.AdminReceiver,DeviceOwner
+User 10: admin=com.webfilter.spike.a026/.AdminReceiver,ProfileOwner
+# start user 10
+Success: user started
+-- packages in user 10
+package:com.webfilter.spike.a026
+-- install-existing probe into user 10 if missing
+Package com.webfilter.spike.a026.probe installed for user: 10
+package:com.webfilter.spike.a026.probe
+package:com.webfilter.spike.a026
+-- status user 10 (PO)
+data="user=UserHandle{10} owner=false profileOwner=true alwaysOnPkg=null lockdown=false privateDnsMode=n/a(SecurityException) pid=5558"
+-- restrictions user 0 (before)
+Users:
+	UserInfo{0:Owner:4c13} running
+	UserInfo{10:A026 child:400} running

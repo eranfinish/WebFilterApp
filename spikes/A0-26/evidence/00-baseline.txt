@@ -1,0 +1,15 @@
+# baseline after -wipe-data
+Sun Nov 22 20:28:55     2026
+17
+37
+google/sdk_gphone64_x86_64/emu64xa:17/CE2A.260420.051.A2/16418371:user/release-keys
+-- dpm list-owners
+-- pm list users
+Users:
+	UserInfo{0:Owner:4c13} running
+-- accounts
+  Accounts: 0
+-- device_provisioned=1 user_setup_complete=1
+-- private_dns_mode=null specifier=null
+-- packages
+package:com.android.chrome

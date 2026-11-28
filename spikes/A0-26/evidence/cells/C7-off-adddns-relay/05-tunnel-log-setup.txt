@@ -1,0 +1,12 @@
+--------- beginning of main
+11-22 21:05:25.624  2942  2942 I A026    : onCreate pid=2942 uptimeMs=93591 wall=1795381525624
+11-22 21:05:25.625  2942  2942 I A026    : onStartCommand startId=1 flags=0 running=false wall=1795381525625
+11-22 21:05:25.632  2942  2942 I A026    : config dot853=relay addDns=true dohNames=false dohIp=false sni=false dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=93599
+11-22 21:05:25.666  2942  2942 I A026    : establish ok pid=2942 uptimeMs=93632 wall=1795381525666 addDns=true
+11-22 21:05:25.666  4764  4764 I A026    : op=lockdown_on user=UserHandle{10} -> set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true
+11-22 21:05:25.850  2942  5104 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-22 21:05:25.868  2942  5104 I A026    : upstream dns resolved /10.0.2.3 uptimeMs=93835
+11-22 21:05:25.876  2942  5104 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-22 21:05:25.904  4764  4764 I A026    : op=start user=UserHandle{10} -> startService requested wall=1795381525904
+11-22 21:05:25.906  2942  5104 I A026    : A026 syn 142.250.75.187:443 srcPort=52098
+11-22 21:05:25.907  2942  2942 I A026    : onStartCommand startId=2 flags=0 running=true wall=1795381525906
