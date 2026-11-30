@@ -18,9 +18,9 @@ import kotlin.test.assertTrue
  * purpose, so that rules collide: member and global, allow and block, parent and subdomain, host and path.
  */
 class ChromeFuzzTest {
-    private val hosts = listOf("example.com", "a.example.com", "b.a.example.com", "example.org", "www.example.org", "x.test", "1.2.3.4")
-    private val paths = listOf("", "/x", "/x/y", "/xz", "/q")
-    private val patternHosts = listOf("example.com", "a.example.com", "example.org", "x.test", "1.2.3.4")
+    private val hosts = listOf("example.com", "a.example.com", "b.a.example.com", "example.org", "www.example.org", "x.test", "1.2.3.4", "google.com", "www.google.com")
+    private val paths = listOf("", "/x", "/x/y", "/xz", "/q", "/search?udm=2", "/search?q=1")
+    private val patternHosts = listOf("example.com", "a.example.com", "b.a.example.com", "example.org", "www.example.org", "x.test", "1.2.3.4", "google.com", "www.google.com")
     private val prefixPaths = listOf("", "/", "/x", "/x/", "/x/y")
 
     private fun randomRule(r: Random, i: Int): Rule {
@@ -43,7 +43,7 @@ class ChromeFuzzTest {
         var looserReported = 0
         var stricter = 0
         val bad = ArrayList<String>()
-        repeat(400) { round ->
+        repeat(1500) { round ->
             val mode = if (random.nextBoolean()) FilterMode.Allowlist else FilterMode.Blocklist
             val yt = YouTubeMode.entries[random.nextInt(YouTubeMode.entries.size)]
             val timeUp = random.nextInt(4) == 0
@@ -56,9 +56,7 @@ class ChromeFuzzTest {
                 val engine = f.decider.url(f.view, "kid", url, NOW)
                 val chromeBlocks = f.chromeBlocks(url)
                 if (!engine.isAllowed && !chromeBlocks) {
-                    val id = engine.ruleId
-                    val explained = engine.reason == ReasonCode.BlockedIpLiteral && f.compilation.findings.any { it.reason == ChromeFindingReason.IpLiteralGateNotExpressible } ||
-                        id != null && f.compilation.findings.any { it.ruleId == id && (it.enforcement == ChromeEnforcement.NotEnforceable || it.enforcement == ChromeEnforcement.Partial) }
+                    val explained = explainedLooser(engine, f.compilation, f.urls.tryNormalize(url))
                     if (explained) looserReported++
                     else bad.add("round $round mode=$mode yt=$yt timeUp=$timeUp $url: engine $engine, Chrome allows.\n      rules=${rules.map { "${it.id}:${it.memberId ?: "*"}:${it.type}:${it.action}${if (it.alwaysAllowed) "!" else ""}:${it.pattern}" }}\n      block=${f.compilation.policies.urlBlocklist.take(12)} allow=${f.compilation.policies.urlAllowlist}")
                 } else if (engine.isAllowed && chromeBlocks) stricter++

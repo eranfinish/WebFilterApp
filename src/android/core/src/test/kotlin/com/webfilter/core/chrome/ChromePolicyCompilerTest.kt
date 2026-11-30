@@ -260,6 +260,40 @@ class ChromePolicyCompilerTest {
             assertTrue(f.compare(url) != "LOOSER", url)
     }
 
+    // ---- an allow on a more specific host against a path or query block of the parent ----
+
+    @Test
+    fun an_allow_on_a_subdomain_does_not_open_what_a_builtin_query_block_closes() {
+        val f = Fixture(mode = FilterMode.Allowlist, imageSearch = true, rules = listOf(allow("a", PatternType.Domain, "www.google.com")))
+        table("allow www.google.com vs image-search built-in", f, mapOf(
+            "https://www.google.com/search?q=x&udm=2" to "same", "https://www.google.com/search?tbm=isch" to "same", "https://www.google.com/search?q=x" to "same",
+            "https://www.google.com/" to "same", "https://news.google.com/" to "same"))
+        // The allow is kept, with the overlap added to the block that should win: the child keeps Google search in Chrome.
+        assertContains(f.compilation.policies.urlAllowlist, "www.google.com")
+        assertContains(f.compilation.policies.urlBlocklist, "www.google.com/search?udm=2")
+    }
+
+    @Test
+    fun the_same_in_time_up_with_an_always_allowed_subdomain() {
+        val f = Fixture(timeUp = true, imageSearch = true, rules = listOf(allow("a", PatternType.Domain, "www.google.com", always = true)))
+        table("time up: always-allowed www.google.com vs image-search built-in", f, mapOf(
+            "https://www.google.com/search?q=x&udm=2" to "same", "https://www.google.com/search?q=x" to "same", "https://www.google.com/" to "same"))
+        assertContains(f.compilation.policies.urlAllowlist, "www.google.com")
+    }
+
+    @Test
+    fun a_path_block_on_the_parent_and_a_domain_allow_on_a_subdomain() {
+        val f = Fixture(rules = listOf(block("b", PatternType.Prefix, "example.com/x"), allow("a", PatternType.Domain, "a.example.com")))
+        table("prefix block on the parent, domain allow on a subdomain", f, mapOf(
+            "https://a.example.com/x" to "same", "https://a.example.com/x/y" to "same", "https://a.example.com/other" to "same", "https://example.com/x" to "same", "https://b.example.com/x" to "same"))
+    }
+
+    @Test
+    fun a_member_block_on_a_subdomain_and_a_global_path_allow_on_the_parent() {
+        val f = Fixture(rules = listOf(block("b", PatternType.Domain, "a.example.com"), allow("a", PatternType.Prefix, "example.com/x/", member = null)))
+        table("member subdomain block, global path allow", f, mapOf("https://a.example.com/x/y" to "same", "https://example.com/x/y" to "same", "https://b.example.com/x/y" to "same"))
+    }
+
     // ---- YouTube ----
 
     @Test

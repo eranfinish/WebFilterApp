@@ -68,7 +68,7 @@ class ChromeCorpusTest {
             when {
                 engineBlocks == chromeBlocks -> same++
                 chromeBlocks -> stricter++
-                else -> if (explained(engine, compilation)) looserReported++
+                else -> if (explainedLooser(engine, compilation, normalized)) looserReported++
                 else bad.add("[$snapName $member ${if (timeUp) "time-up " else ""}$at] $url: engine $engine, Chrome allows; findings: ${compilation.findings.filter { it.ruleId == engine.ruleId }}")
             }
         }
@@ -80,13 +80,6 @@ class ChromeCorpusTest {
         println("chrome corpus: $checked comparisons: $same same, $stricter stricter, $looserReported looser and reported")
         assertTrue(checked > 100, "the corpus gave only $checked comparisons")
         assertTrue(bad.isEmpty(), "${bad.size} unexplained looser results. First:\n  " + bad.take(30).joinToString("\n  "))
-    }
-
-    /** The engine blocks and Chrome does not: acceptable only when the blocking rule (or the IP gate) is reported as not fully enforced. */
-    private fun explained(engine: DecisionResult, c: ChromeCompilation): Boolean {
-        if (engine.reason == ReasonCode.BlockedIpLiteral) return c.findings.any { it.reason == ChromeFindingReason.IpLiteralGateNotExpressible && it.enforcement == ChromeEnforcement.NotEnforceable }
-        val id = engine.ruleId ?: return false
-        return c.findings.any { it.ruleId == id && (it.enforcement == ChromeEnforcement.NotEnforceable || it.enforcement == ChromeEnforcement.Partial) }
     }
 
     @Test

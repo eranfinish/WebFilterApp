@@ -41,6 +41,29 @@ data class ChromeUrlFilter(
     companion object {
         val MatchAll = ChromeUrlFilter("")
 
+        /**
+         * The filter that matches exactly the URLs both [a] and [b] match, as far as one filter can say it (a path is the longer of
+         * two prefix-compatible paths, the queries are united), or null when no URL matches both. The more specific host wins.
+         */
+        internal fun intersect(a: ChromeUrlFilter, b: ChromeUrlFilter): ChromeUrlFilter? {
+            if (a.matchesAll) return b
+            if (b.matchesAll) return a
+            if (a.hostKind != b.hostKind) return null
+            val (longer, shorter) = if (a.host.length >= b.host.length) a to b else b to a
+            val sameHost = a.host == b.host
+            if (!sameHost) {
+                if (longer.hostKind != HostKind.Domain || !longer.host.endsWith("." + shorter.host) || shorter.exactHost) return null
+            }
+            val exact = if (sameHost) a.exactHost || b.exactHost else longer.exactHost
+            val path = when {
+                a.path.startsWith(b.path, ignoreCase = true) -> a.path
+                b.path.startsWith(a.path, ignoreCase = true) -> b.path
+                else -> return null
+            }
+            val port = if (a.port != null && b.port != null && a.port != b.port) return null else a.port ?: b.port
+            return ChromeUrlFilter(longer.host, longer.hostKind, exact, path, (a.query + b.query).distinct(), port)
+        }
+
         /** Parses a filter in the form [text] writes. Null when the text is not in that form (no scheme support). */
         fun parse(text: String): ChromeUrlFilter? {
             if (text == "*") return MatchAll
@@ -102,13 +125,12 @@ class ChromeUrlFilterModel(
 ) {
     /** The filters of the verdict that decided it, for diagnostics and for fixing a compilation. */
     class Verdict(val blocked: Boolean, val matchingBlocks: List<ChromeUrlFilter>, val matchingAllows: List<ChromeUrlFilter>) {
-        /** The allows that no matching block beats: what lets the URL through. */
-        val decidingAllows: List<ChromeUrlFilter>
-        init {
-            val strongest = matchingBlocks.filter { b -> matchingBlocks.none { o -> o !== b && ChromeUrlFilterModel.moreSpecific(o, b) } }
-            decidingAllows = if (blocked || matchingBlocks.isEmpty()) emptyList()
-            else matchingAllows.filter { a -> strongest.none { b -> ChromeUrlFilterModel.moreSpecific(b, a) } }
-        }
+        /** The matching blocks that no other matching block beats. */
+        val strongestBlocks: List<ChromeUrlFilter> = matchingBlocks.filter { b -> matchingBlocks.none { o -> o !== b && ChromeUrlFilterModel.moreSpecific(o, b) } }
+
+        /** The allows that no strongest block beats: what lets the URL through. */
+        val decidingAllows: List<ChromeUrlFilter> =
+            if (blocked || matchingBlocks.isEmpty()) emptyList() else matchingAllows.filter { a -> strongestBlocks.none { b -> ChromeUrlFilterModel.moreSpecific(b, a) } }
     }
 
     private class Indexed(val filter: ChromeUrlFilter, val allow: Boolean)
@@ -164,8 +186,7 @@ class ChromeUrlFilterModel(
             val host = block.host.length - allow.host.length
             val path = block.path.length - allow.path.length
             val query = block.query.size - allow.query.size
-            val port = (if (block.port != null) 1 else 0) - (if (allow.port != null) 1 else 0)
-            val all = intArrayOf(exact, host, path, query, port)
+            val all = intArrayOf(exact, host, path, query)
             return all.all { it >= 0 } && all.any { it > 0 }
         }
     }

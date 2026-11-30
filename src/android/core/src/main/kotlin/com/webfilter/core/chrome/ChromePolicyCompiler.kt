@@ -231,6 +231,12 @@ class ChromePolicyCompiler(
             val related = blocks.filter { b -> !b.matchesAll && (b.host in allowSuffixes || hasSuffixIn(b.host, allowHosts)) }
             val out = LinkedHashSet<NormalizedUrl>()
             for (f in allows + related) for (u in probeUrls(f)) urls.tryNormalize(u)?.let(out::add)
+            // Where an allow and a block overlap, the URLs of the overlap are the ones the two rank against each other: an allow
+            // on a subdomain with a path or query block on the parent, for one. Neither filter's own probes reach them.
+            for (a in allows) {
+                if (a.matchesAll) continue
+                for (b in related) ChromeUrlFilter.intersect(a, b)?.let { i -> for (u in probeUrls(i)) urls.tryNormalize(u)?.let(out::add) }
+            }
             return out
         }
 
@@ -267,13 +273,33 @@ class ChromePolicyCompiler(
                 val allows = allowFilters()
                 if (allows.isEmpty()) return
                 val model = ChromeUrlFilterModel(blocks, allows)
-                val culprits = HashSet<ChromeUrlFilter>()
+                val leaks = LinkedHashMap<ChromeUrlFilter, MutableSet<ChromeUrlFilter>>()
                 for (url in probes(blocks, allows)) {
                     if (engineAllows(url)) continue
                     val verdict = model.evaluate(url)
-                    if (!verdict.blocked) culprits.addAll(verdict.decidingAllows)
+                    if (verdict.blocked) continue
+                    for (a in verdict.decidingAllows) leaks.getOrPut(a) { LinkedHashSet() }.addAll(verdict.strongestBlocks)
                 }
-                if (culprits.isEmpty()) return
+                if (leaks.isEmpty()) return
+
+                // First choice: keep the allow and add, to the block that should have won, the part of it that overlaps the allow.
+                // It only repeats what the block already covers, so nothing is widened and the allow keeps what the engine gives it.
+                val culprits = HashSet<ChromeUrlFilter>()
+                for ((a, bs) in leaks) {
+                    val additions = ArrayList<Pair<Entry, ChromeUrlFilter>>()
+                    var complete = bs.isNotEmpty()
+                    for (b in bs) {
+                        val i = ChromeUrlFilter.intersect(a, b)?.takeIf { ChromeUrlFilterModel.moreSpecific(it, a) }
+                        val owner = if (i == null) null else entries.firstOrNull { e -> e.isBlock && b in e.filters }
+                        if (i == null || owner == null || i in owner.filters) { complete = false; break }
+                        additions.add(owner to i)
+                    }
+                    if (!complete) { culprits.add(a); continue }
+                    for ((owner, i) in additions) if (i !in owner.filters) owner.filters = owner.filters + i
+                }
+
+                // Otherwise the allow is narrowed to the exact host (Chrome ranks it above the same host with subdomains) or left out.
+                if (culprits.isEmpty()) continue
                 for (e in entries) {
                     if (!e.isAllow || e.filters.none { it in culprits }) continue
                     e.filters = e.filters.mapNotNull { f ->

@@ -72,3 +72,21 @@ class Fixture(
 
     fun finding(ruleId: String) = compilation.findings.first { it.ruleId == ruleId }
 }
+
+/** Whether the filters written for [this] finding, on their own, block [url] in Chrome. */
+fun ChromeFinding.reaches(url: com.webfilter.core.urls.NormalizedUrl): Boolean =
+    filters.isNotEmpty() && ChromeUrlFilterModel(filters.map { ChromeUrlFilter.parse(it)!! }, emptyList()).evaluate(url).blocked
+
+/**
+ * The engine blocks [url] and Chrome does not: acceptable only when the rule that blocks it is reported as not enforceable, or as
+ * partial AND its own filters do not reach the URL (the gap the report names). A partial rule whose filters reach the URL but lose
+ * to an allow is a leak, not a reported gap.
+ */
+fun explainedLooser(engine: com.webfilter.core.decisions.DecisionResult, c: ChromeCompilation, url: com.webfilter.core.urls.NormalizedUrl?): Boolean {
+    if (engine.reason == com.webfilter.core.decisions.ReasonCode.BlockedIpLiteral)
+        return c.findings.any { it.reason == ChromeFindingReason.IpLiteralGateNotExpressible && it.enforcement == ChromeEnforcement.NotEnforceable }
+    val id = engine.ruleId ?: return false
+    return c.findings.any { f ->
+        f.ruleId == id && (f.enforcement == ChromeEnforcement.NotEnforceable || (f.enforcement == ChromeEnforcement.Partial && url != null && !f.reaches(url)))
+    }
+}
