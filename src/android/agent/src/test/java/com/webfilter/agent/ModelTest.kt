@@ -20,8 +20,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModelTest {
-    private fun facts(id: Int, serial: Long, system: Boolean = false, aff: Boolean = false, name: String? = null) =
-        UserFacts(id, serial, system, aff, name, isRunning = false)
+    private fun facts(
+        id: Int, serial: Long, system: Boolean = false, aff: Boolean = false, name: String? = null,
+        running: Boolean = true,
+    ) = UserFacts(id, serial, system, aff, name, running)
 
     @Test fun accountIdUsesSerialNotUserId() {
         assertEquals("android-user:17", AccountId.forSerial(17).value)
@@ -32,6 +34,9 @@ class ModelTest {
         assertEquals(UserKind.PARENT, UserClassifier.classify(facts(0, 0, system = true)))
         assertEquals(UserKind.OUR_CHILD, UserClassifier.classify(facts(10, 12, aff = true, name = "a")))
         assertEquals(UserKind.OUR_CHILD_PENDING, UserClassifier.classify(facts(10, 12, name = "a")))
+        // Stopped: affiliation cannot be seen, the child is still ours.
+        assertEquals(UserKind.OUR_CHILD, UserClassifier.classify(facts(10, 12, name = "a", running = false)))
+        assertEquals(UserKind.UNMANAGED, UserClassifier.classify(facts(11, 13, running = false)))
         assertEquals(UserKind.UNMANAGED, UserClassifier.classify(facts(11, 13)))
         // Affiliated but unknown name (registry lost): still ours.
         assertEquals(UserKind.OUR_CHILD, UserClassifier.classify(facts(12, 14, aff = true)))

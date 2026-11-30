@@ -59,6 +59,10 @@ object UserClassifier {
     fun classify(f: UserFacts): UserKind = when {
         f.isSystemUser -> UserKind.PARENT
         f.isAffiliatedTarget -> UserKind.OUR_CHILD
+        // Affiliation is only visible while the child runs (getBindDeviceAdminTargetUsers lists running users only,
+        // verified on API 31). A stopped child we created stays "ours"; a running one that is still not affiliated
+        // has not completed its first policy pass.
+        f.nameWeStored != null && !f.isRunning -> UserKind.OUR_CHILD
         f.nameWeStored != null -> UserKind.OUR_CHILD_PENDING
         else -> UserKind.UNMANAGED
     }
