@@ -33,10 +33,12 @@ const val AFFILIATION_ID = "webfilter-family-device"
 class AgentAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
     }
 
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
     }
 }
 
@@ -44,6 +46,7 @@ class AgentAdminReceiver : DeviceAdminReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
     }
 }
 

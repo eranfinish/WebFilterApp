@@ -6,6 +6,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -62,6 +63,10 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(project(":hub-client"))
+    // The agent reads and writes JSON itself (the child policy, the link state) and passes :hub-client's JsonElement around.
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // QR pairing (ANDROID-PLAN section 5.4): ZXing with its own camera screen, Apache-2.0, no Play Services.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
@@ -77,7 +82,17 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // A4 instrumented tests: a real mutual-TLS handshake with the AndroidKeyStore key (okhttp, its test PKI) and the CSR path.
+    androidTestImplementation("com.squareup.okhttp3:okhttp:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    androidTestImplementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+    androidTestImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
+    // ICU4J stands in for android.icu in JVM tests (IdnMapper), as in :core.
+    testImplementation(testFixtures(project(":core")))
+    testImplementation("com.ibm.icu:icu4j:75.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
