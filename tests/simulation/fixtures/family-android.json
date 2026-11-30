@@ -1,0 +1,59 @@
+{
+  "description": "family-base plus the kids' Android tablet (ANDROID-PLAN): one Android user per child, opaque account ids, apps by package name (lowercase, synthetic names). pc-kids stays a Windows agent so a quota can be shared across platforms. Used by the android suite only.",
+  "timezone": "Asia/Jerusalem",
+  "members": [
+    { "id": "noa",   "displayName": "נועה", "role": "child", "age": 8,  "filterMode": "allowlist",    "youtubeMode": "allowlist" },
+    { "id": "yoav",  "displayName": "יואב", "role": "teen",  "age": 14, "filterMode": "blocklist",    "youtubeMode": "restricted" },
+    { "id": "dana",  "displayName": "דנה",  "role": "adult", "age": 42, "filterMode": "unrestricted", "youtubeMode": "unrestricted" }
+  ],
+  "devices": [
+    {
+      "id": "pc-parents", "os": "windows", "role": "hub",
+      "accounts": [
+        { "accountId": "S-1-5-21-1000-1001", "name": "dana", "member": "dana", "isAdmin": true }
+      ]
+    },
+    {
+      "id": "pc-kids", "os": "windows", "role": "agent",
+      "accounts": [
+        { "accountId": "S-1-5-21-2000-1001", "name": "noa",  "member": "noa",  "isAdmin": false },
+        { "accountId": "S-1-5-21-2000-1002", "name": "yoav", "member": "yoav", "isAdmin": false }
+      ]
+    },
+    {
+      "id": "tablet-kids", "os": "android", "role": "agent",
+      "accounts": [
+        { "accountId": "android-user-0",  "name": "parents", "member": "dana", "isAdmin": true },
+        { "accountId": "android-user-10", "name": "noa",     "member": "noa",  "isAdmin": false },
+        { "accountId": "android-user-11", "name": "yoav",    "member": "yoav", "isAdmin": false }
+      ]
+    }
+  ],
+  "categories": {
+    "educational": ["khanacademy.org", "wikipedia.org", "scratch.mit.edu"],
+    "social": ["instagram.com", "tiktok.com", "facebook.com"],
+    "gaming": ["roblox.com", "miniclip.com"]
+  },
+  "memberCategories": [
+    { "member": "noa",  "category": "educational", "action": "allow" },
+    { "member": "yoav", "category": "social",      "action": "block" },
+    { "member": "yoav", "category": "gaming",      "action": "block" }
+  ],
+  "rules": [
+    { "id": "r-school", "pattern": "mashov.info", "type": "domain", "action": "allow", "alwaysAllowed": true }
+  ],
+  "schedules": [
+    { "member": "noa",  "days": [0, 1, 2, 3, 4], "start": "15:00", "end": "19:00" },
+    { "member": "yoav", "days": [0, 1, 2, 3, 4], "start": "14:00", "end": "21:30" }
+  ],
+  "dailyLimits": [
+    { "member": "noa",  "days": [0, 1, 2, 3, 4], "minutes": 120 },
+    { "member": "yoav", "days": [0, 1, 2, 3, 4], "minutes": 240 }
+  ],
+  "youtubeChannels": [],
+  "supportedBrowsers": [],
+  "appRules": [
+    { "id": "a-school-pkg", "match": "package", "value": "com.example.school", "action": "allow", "alwaysAllowed": true },
+    { "id": "a-game-pkg",   "member": "yoav", "match": "package", "value": "com.example.game", "action": "allow" }
+  ]
+}

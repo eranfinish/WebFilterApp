@@ -1,0 +1,125 @@
+{
+  "$schema": "../../schema/scenario.schema.json",
+  "suite": "android",
+  "description": "The kids' Android tablet (ANDROID-PLAN): apps by package name and screen time (minutes with the screen on in the child's user) against the quota shared with the Windows computers. 2026-11-01 is a Sunday; yoav's window is 14:00-21:30. Written before the Kotlin port (A1); the Windows runner skips them (platforms: android only).",
+  "fixture": "family-android",
+  "layers": ["engine"],
+  "platforms": ["android"],
+  "scenarios": [
+    {
+      "id": "AND-APP-001",
+      "title": "On the tablet an approved package, an always-allowed package and an unknown package are decided by package name, per member",
+      "start": "2026-11-01T16:00",
+      "steps": [
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" },   "expect": { "decision": "allow", "reason": "allowed_rule", "ruleId": "a-game-pkg" } },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.school" }, "expect": { "decision": "allow", "reason": "allowed_always", "ruleId": "a-school-pkg" } },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.chat" },   "expect": { "decision": "block", "reason": "blocked_app_network" } },
+        { "do": "app", "member": "noa",  "device": "tablet-kids", "app": { "package": "com.example.game" },   "expect": { "decision": "block", "reason": "blocked_app_network" }, "note": "the approval is yoav's" },
+        { "do": "app", "member": "noa",  "device": "tablet-kids", "app": { "package": "com.example.school" }, "expect": { "decision": "allow", "reason": "allowed_always", "ruleId": "a-school-pkg" } },
+        { "do": "app", "member": "dana", "device": "tablet-kids", "app": { "package": "com.example.chat" },   "expect": { "decision": "allow", "reason": "allowed_unrestricted" }, "note": "the parents' user is not filtered" },
+        {
+          "do": "expectEvents", "type": "app_blocked", "expect": { "count": 2, "items": [
+            { "app": "com.example.chat", "reason": "blocked_app_network", "device": "tablet-kids" },
+            { "app": "com.example.game", "reason": "blocked_app_network", "device": "tablet-kids" }
+          ] }
+        }
+      ]
+    },
+    {
+      "id": "AND-APP-002",
+      "title": "When the quota is spent an approved package is blocked and an always-allowed package stays allowed",
+      "start": "2026-11-01T16:00",
+      "setup": { "dailyLimits": [ { "member": "yoav", "days": [0], "minutes": 30 } ] },
+      "steps": [
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "tablet-kids", "from": "16:00", "to": "16:30" } ] },
+        { "do": "expectTime", "member": "yoav", "state": "expired", "usedMinutes": 30, "limitMinutes": 30, "remainingMinutes": 0 },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" },   "expect": { "decision": "block", "reason": "blocked_daily_limit" } },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.school" }, "expect": { "decision": "allow", "reason": "allowed_always", "ruleId": "a-school-pkg" } }
+      ]
+    },
+    {
+      "id": "AND-APP-003",
+      "title": "Outside the window an approved package is blocked and an always-allowed package stays allowed",
+      "start": "2026-11-01T22:00",
+      "steps": [
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" },   "expect": { "decision": "block", "reason": "blocked_time_window" } },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.school" }, "expect": { "decision": "allow", "reason": "allowed_always", "ruleId": "a-school-pkg" } }
+      ]
+    },
+    {
+      "id": "AND-REQ-001",
+      "title": "An app request from the tablet is keyed by its lowercase package name; approving it creates a package rule that expires",
+      "start": "2026-11-01T16:00",
+      "steps": [
+        { "do": "app", "member": "noa", "device": "tablet-kids", "app": { "package": "com.example.reader" }, "expect": { "decision": "block", "reason": "blocked_app_network" } },
+        { "do": "requestAccess", "member": "noa", "device": "tablet-kids", "kind": "app", "target": "com.example.reader", "as": "r1", "expect": { "result": "created" } },
+        { "do": "requestAccess", "at": "16:01", "member": "noa", "device": "tablet-kids", "kind": "app", "target": "com.example.reader", "expect": { "result": "merged", "sameAs": "r1" } },
+        { "do": "expectRequests", "status": "pending", "expect": { "count": 1, "items": [ { "request": "r1", "kind": "app", "targetKey": "com.example.reader" } ] } },
+        { "do": "admin", "at": "16:05", "action": "approveRequest", "request": "r1", "minutes": 15 },
+        { "do": "app", "member": "noa", "device": "tablet-kids", "app": { "package": "com.example.reader" }, "expect": { "decision": "allow", "reason": "allowed_rule" } },
+        { "do": "app", "at": "16:19", "member": "noa", "device": "tablet-kids", "app": { "package": "com.example.reader" }, "expect": { "decision": "allow", "reason": "allowed_rule" } },
+        { "do": "app", "at": "16:20", "member": "noa", "device": "tablet-kids", "app": { "package": "com.example.reader" }, "expect": { "decision": "block", "reason": "blocked_app_network" } }
+      ]
+    },
+    {
+      "id": "AND-TIME-001",
+      "title": "Screen-on minutes on the tablet are counted; minutes with the screen off are not",
+      "start": "2026-11-01T15:00",
+      "setup": { "dailyLimits": [ { "member": "noa", "days": [0], "minutes": 60 } ] },
+      "steps": [
+        { "do": "browse", "sessions": [ { "member": "noa", "device": "tablet-kids", "from": "15:00", "to": "15:20" } ] },
+        { "do": "browse", "sessions": [ { "member": "noa", "device": "tablet-kids", "from": "15:20", "to": "15:30", "active": false } ], "note": "screen off" },
+        { "do": "browse", "sessions": [ { "member": "noa", "device": "tablet-kids", "from": "15:30", "to": "15:45" } ] },
+        { "do": "expectTime", "member": "noa", "state": "ok", "usedMinutes": 35, "limitMinutes": 60, "remainingMinutes": 25, "windowEndsAt": "19:00" }
+      ]
+    },
+    {
+      "id": "AND-TIME-002",
+      "title": "The quota is shared with the Windows computers: overlapping minutes count once, and the limit expires on every device",
+      "start": "2026-11-01T15:00",
+      "setup": { "dailyLimits": [ { "member": "yoav", "days": [0], "minutes": 60 } ] },
+      "steps": [
+        { "do": "browse", "sessions": [
+          { "member": "yoav", "device": "tablet-kids", "from": "15:00", "to": "15:40" },
+          { "member": "yoav", "device": "pc-kids",     "from": "15:30", "to": "15:50" }
+        ] },
+        { "do": "expectTime", "member": "yoav", "state": "warn", "usedMinutes": 50, "limitMinutes": 60, "remainingMinutes": 10 },
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "tablet-kids", "from": "15:50", "to": "16:00" } ] },
+        { "do": "expectTime", "member": "yoav", "state": "expired", "usedMinutes": 60, "limitMinutes": 60, "remainingMinutes": 0 },
+        { "do": "navigate", "member": "yoav", "device": "pc-kids", "url": "https://www.wikipedia.org/", "expect": { "decision": "block", "reason": "blocked_daily_limit" } },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" }, "expect": { "decision": "block", "reason": "blocked_daily_limit" } },
+        { "do": "expectEvents", "type": "time_warning", "member": "yoav", "expect": { "count": 1, "items": [ { "at": "15:50", "remainingMinutes": 10 } ] } },
+        { "do": "expectEvents", "type": "time_expired", "member": "yoav", "expect": { "count": 1, "items": [ { "at": "16:00" } ] } }
+      ]
+    },
+    {
+      "id": "AND-TIME-003",
+      "title": "A tablet that was offline reports its minutes on reconnect and the shared limit expires everywhere",
+      "note": "Known and accepted, as MD-004: while offline the tablet enforces its own view.",
+      "start": "2026-11-01T15:00",
+      "setup": { "dailyLimits": [ { "member": "yoav", "days": [0], "minutes": 60 } ] },
+      "steps": [
+        { "do": "network", "device": "tablet-kids", "hub": "offline" },
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "pc-kids", "from": "15:00", "to": "15:40" } ] },
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "tablet-kids", "from": "15:40", "to": "16:10" } ] },
+        { "do": "expectTime", "member": "yoav", "device": "tablet-kids", "state": "ok", "usedMinutes": 30, "remainingMinutes": 30, "note": "the tablet has not heard about pc-kids" },
+        { "do": "expectTime", "member": "yoav", "device": "pc-kids", "state": "ok", "usedMinutes": 40, "remainingMinutes": 20 },
+        { "do": "network", "device": "tablet-kids", "hub": "online" },
+        { "do": "expectTime", "member": "yoav", "state": "expired", "usedMinutes": 70, "limitMinutes": 60, "remainingMinutes": 0 },
+        { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" }, "expect": { "decision": "block", "reason": "blocked_daily_limit" } }
+      ]
+    },
+    {
+      "id": "AND-TIME-004",
+      "title": "Screen-on minutes spent in an always-allowed package are not counted",
+      "note": "No Windows counterpart (the C# runner has no foreground package): the oracle is ANDROID-PLAN section 4, 'screen time ... excluding always-allowed apps'. Whole sessions only: a minute that mixes an always-allowed package and another one is an open question.",
+      "start": "2026-11-01T16:00",
+      "steps": [
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "tablet-kids", "from": "16:00", "to": "16:20", "app": { "package": "com.example.school" } } ] },
+        { "do": "expectTime", "member": "yoav", "state": "ok", "usedMinutes": 0, "limitMinutes": 240 },
+        { "do": "browse", "sessions": [ { "member": "yoav", "device": "tablet-kids", "from": "16:20", "to": "16:50", "app": { "package": "com.example.game" } } ] },
+        { "do": "expectTime", "member": "yoav", "state": "ok", "usedMinutes": 30, "limitMinutes": 240, "remainingMinutes": 210 }
+      ]
+    }
+  ]
+}

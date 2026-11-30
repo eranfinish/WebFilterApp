@@ -1160,6 +1160,19 @@
               "active": {
                 "type": "boolean",
                 "default": true
+              },
+              "app": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "package": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "package"
+                ],
+                "description": "Android only: the foreground package during the session. A heartbeat in an always-allowed package is not counted (ANDROID-PLAN section 4). Default: no package, always counted."
               }
             }
           }
