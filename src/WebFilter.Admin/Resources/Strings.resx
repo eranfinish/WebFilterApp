@@ -851,6 +851,9 @@
   <data name="Pairing_CodeLabel" xml:space="preserve">
     <value>קוד הצימוד</value>
   </data>
+  <data name="Pairing_QrLabel" xml:space="preserve">
+    <value>בטאבלט או בטלפון: סרקו את הקוד הזה</value>
+  </data>
   <data name="Pairing_ValidFor" xml:space="preserve">
     <value>הקוד בתוקף עוד {0}</value>
   </data>

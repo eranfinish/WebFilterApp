@@ -2468,6 +2468,15 @@ namespace WebFilter.Admin.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to בטאבלט או בטלפון: סרקו את הקוד הזה.
+        /// </summary>
+        public static string Pairing_QrLabel {
+            get {
+                return ResourceManager.GetString("Pairing_QrLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to הקוד בתוקף עוד {0}.
         /// </summary>
         public static string Pairing_ValidFor {

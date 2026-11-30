@@ -847,6 +847,9 @@ The computer keeps enforcing the last settings it received but stops getting upd
   <data name="Pairing_CodeLabel" xml:space="preserve">
     <value>Pairing code</value>
   </data>
+  <data name="Pairing_QrLabel" xml:space="preserve">
+    <value>On a tablet or phone: scan this code</value>
+  </data>
   <data name="Pairing_ValidFor" xml:space="preserve">
     <value>Valid for another {0}</value>
   </data>

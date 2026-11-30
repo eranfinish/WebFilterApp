@@ -151,6 +151,14 @@
           <Button Content="{x:Static res:Strings.Pairing_NewCode}" Command="{Binding NewCodeCommand}" Style="{StaticResource PrimaryButton}"
                   HorizontalAlignment="Left" Margin="0,10,0,0" Visibility="{Binding IsExpired, Converter={StaticResource BoolToVisibility}}" />
 
+          <!-- The Android agent scans this instead of typing the code (it also carries the hub's addresses). -->
+          <StackPanel Margin="0,14,0,0" HorizontalAlignment="Left"
+                      Visibility="{Binding QrText, Converter={StaticResource HasValueToVisibility}}">
+            <TextBlock Text="{x:Static res:Strings.Pairing_QrLabel}" Style="{StaticResource LabelText}" />
+            <Image Source="{Binding QrText, Converter={StaticResource QrCode}}" Width="200" Height="200" HorizontalAlignment="Left"
+                   RenderOptions.EdgeMode="Aliased" AutomationProperties.Name="{x:Static res:Strings.Pairing_QrLabel}" />
+          </StackPanel>
+
           <!-- Where the other computer reaches this hub. -->
           <WrapPanel Margin="0,14,0,0">
             <StackPanel Margin="0,0,32,8">
