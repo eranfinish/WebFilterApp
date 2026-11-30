@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WebFilter</string>
+    <string name="not_device_owner">האפליקציה עדיין לא מותקנת כמנהל המכשיר. יש להתקין אותה לפי מדריך ההתקנה.</string>
+    <string name="child_managed">המשתמש הזה מנוהל על ידי ההורים. ההגדרות נקבעות ממשתמש ההורים.</string>
+    <string name="parent_title">ניהול המכשיר</string>
+    <string name="create_child_title">יצירת משתמש לילד (מגיל 13)</string>
+    <string name="child_name_label">שם הילד</string>
+    <string name="create_child">יצירת משתמש</string>
+    <string name="users_title">משתמשים במכשיר</string>
+    <string name="user_number">משתמש מספר %1$d</string>
+    <string name="kind_parent">הורים (מנהל המכשיר)</string>
+    <string name="kind_our_child">ילד מגיל 13, מנוהל על ידינו</string>
+    <string name="kind_our_child_pending">ילד מגיל 13, ההגדרה הראשונה עדיין לא הסתיימה</string>
+    <string name="kind_unmanaged">לא מנוהל על ידינו (למשל ילד מתחת לגיל 13 ב-Family Link)</string>
+    <string name="running">פעיל</string>
+    <string name="stopped">לא פעיל</string>
+    <string name="start_user">הפעלה</string>
+    <string name="switch_user">מעבר למשתמש</string>
+    <string name="refresh">רענון</string>
+    <string name="policy_title">מצב המדיניות</string>
+    <string name="msg_created">המשתמש נוצר</string>
+    <string name="msg_started">המשתמש הופעל</string>
+    <string name="msg_switched">עוברים למשתמש</string>
+    <string name="msg_failed">הפעולה נכשלה</string>
+    <string name="msg_bad_name">יש להזין שם תקין (עד 40 תווים)</string>
+</resources>

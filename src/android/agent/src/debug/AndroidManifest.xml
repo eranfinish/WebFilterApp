@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug only: lets `dpm remove-active-admin` remove the device owner during development (spike A0.1). -->
+    <application android:testOnly="true" />
+</manifest>
