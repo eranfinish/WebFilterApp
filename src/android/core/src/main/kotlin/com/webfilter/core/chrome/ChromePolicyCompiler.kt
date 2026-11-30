@@ -1,0 +1,345 @@
+package com.webfilter.core.chrome
+
+import com.webfilter.core.model.BuiltinBlock
+import com.webfilter.core.model.EffectiveUrlPolicy
+import com.webfilter.core.model.FamilyConfig
+import com.webfilter.core.model.FilterMode
+import com.webfilter.core.model.PatternType
+import com.webfilter.core.model.Role
+import com.webfilter.core.model.Rule
+import com.webfilter.core.model.RuleAction
+import com.webfilter.core.model.YouTubeMode
+import com.webfilter.core.urls.DomainPattern
+import com.webfilter.core.urls.CompileResult
+import com.webfilter.core.urls.HostKind
+import com.webfilter.core.urls.NormalizedUrl
+import com.webfilter.core.urls.PatternMatcher
+import com.webfilter.core.urls.PrefixPattern
+import com.webfilter.core.urls.RegexPattern
+import com.webfilter.core.urls.RuleEvaluator
+import com.webfilter.core.urls.UrlNormalizer
+import com.webfilter.core.urls.WildcardPattern
+import com.webfilter.core.youtube.YouTubeUrlParser
+import java.time.Instant
+
+/**
+ * Compiles a member's effective URL policy into the Chrome managed policies of ANDROID-PLAN section 3: the counterpart of
+ * the C# `DnrCompiler`, with Chrome's much smaller filter language.
+ *
+ * Rules of the compilation:
+ *  - A block rule is never silently lost. It becomes the filter that means the same thing ([ChromeEnforcement.Exact]),
+ *    a wider filter ([ChromeEnforcement.Stricter]), or it is reported ([ChromeEnforcement.Partial] or
+ *    [ChromeEnforcement.NotEnforceable]) with the reason. A block is never narrowed.
+ *  - An allow is written only if Chrome would not open a URL the engine blocks. Chrome ranks filters by specificity and lets
+ *    the allow win a tie, while the engine ranks a member's rules above the global ones: the result is checked against the
+ *    engine on representative URLs ([ChromeUrlFilterModel]), and an allow that lets a blocked URL through is narrowed to the
+ *    exact host, or left out, which is only ever stricter.
+ *  - The engine is the oracle: [RuleEvaluator], [UrlNormalizer] and the YouTube parser of this module.
+ *
+ * Not compiled (the caller decides): a paused member, homework mode.
+ */
+class ChromePolicyCompiler(
+    private val urls: UrlNormalizer = UrlNormalizer(),
+    private val maxEntriesPerList: Int = MAX_ENTRIES_PER_LIST,
+) {
+    private val matcher = PatternMatcher(urls)
+    private val evaluator = RuleEvaluator(matcher, urls)
+    private val youtube = YouTubeUrlParser(urls)
+
+    /** The member's policy at [now]; [timeUp] is the state of an expired daily limit or a closed schedule window. */
+    fun compile(config: FamilyConfig, memberId: String, now: Instant, timeUp: Boolean = false): ChromeCompilation =
+        compile(EffectiveUrlPolicy.forMember(config, memberId, now), config.member(memberId).role, timeUp)
+
+    fun compile(policy: EffectiveUrlPolicy, role: Role, timeUp: Boolean = false): ChromeCompilation {
+        // An unrestricted member, and the parents' baseline, get no managed policy from this compiler.
+        if (policy.mode == FilterMode.Unrestricted || policy.baseline) return ChromeCompilation(ChromePolicySet.None, emptyList())
+        return Run(policy, role, timeUp).run()
+    }
+
+    /** One rule, or one fixed part of the policy, on its way to Chrome. */
+    private class Entry(val ruleId: String?, val origin: RuleOrigin, val type: PatternType?, val pattern: String, val action: RuleAction?) {
+        var filters: List<ChromeUrlFilter> = emptyList()
+        var original: List<ChromeUrlFilter> = emptyList()
+        var enforcement = ChromeEnforcement.Exact
+        var reason = ChromeFindingReason.Translated
+        var unverified = false
+        var note = ""
+        var narrowed = false
+        val isAllow get() = action == RuleAction.Allow
+        val isBlock get() = action == RuleAction.Block
+
+        fun set(filters: List<ChromeUrlFilter>, enforcement: ChromeEnforcement, reason: ChromeFindingReason, unverified: Boolean = false, note: String = "") {
+            this.filters = filters
+            this.original = filters
+            this.enforcement = enforcement
+            this.reason = reason
+            this.unverified = unverified
+            this.note = note
+        }
+    }
+
+    private inner class Run(val policy: EffectiveUrlPolicy, val role: Role, val timeUp: Boolean) {
+        val entries = ArrayList<Entry>()
+        val matchAll = timeUp || policy.mode == FilterMode.Allowlist
+
+        fun run(): ChromeCompilation {
+            if (timeUp) buildTimeUp() else buildNormal()
+            verifyAllows()
+            return finish()
+        }
+
+        // ---- building ----
+
+        fun buildNormal() {
+            // The mode entry comes first: the limit must never push out the filter that blocks everything.
+            if (policy.mode == FilterMode.Allowlist) {
+                entries.add(Entry(null, RuleOrigin.Mode, null, "*", RuleAction.Block).also {
+                    it.set(listOf(ChromeUrlFilter.MatchAll), ChromeEnforcement.Exact, ChromeFindingReason.AllowlistModeBlocksEverything)
+                })
+            } else {
+                entries.add(Entry(null, RuleOrigin.Mode, null, "IP-literal URLs that no rule allows", RuleAction.Block).also {
+                    it.set(emptyList(), ChromeEnforcement.NotEnforceable, ChromeFindingReason.IpLiteralGateNotExpressible,
+                        note = "Blocklist mode blocks an IP-literal URL unless a rule allows it; Chrome has no filter for 'any IP address'. The tunnel's host veto applies the gate by name.")
+                })
+            }
+            policy.builtinBlocks.forEach(::addBuiltin)
+            policy.memberRules.forEach { addRule(it, RuleOrigin.Member) }
+            policy.globalRules.forEach { addRule(it, RuleOrigin.Global) }
+            for (c in policy.categoryDomains) addPattern(null, RuleOrigin.Category, PatternType.Domain, c.domain, c.action)
+            addYouTube()
+        }
+
+        fun buildTimeUp() {
+            entries.add(Entry(null, RuleOrigin.Mode, null, "*", RuleAction.Block).also {
+                it.set(listOf(ChromeUrlFilter.MatchAll), ChromeEnforcement.Exact, ChromeFindingReason.TimeUpBlocksEverything)
+            })
+            policy.builtinBlocks.forEach(::addBuiltin)
+            val always = (policy.memberRules.map { it to RuleOrigin.Member } + policy.globalRules.map { it to RuleOrigin.Global })
+                .filter { (r, _) -> r.alwaysAllowed && r.action == RuleAction.Allow }
+            for ((r, origin) in always) addRule(r, origin)
+        }
+
+        fun addRule(rule: Rule, origin: RuleOrigin) = addPattern(rule.id, origin, rule.type, rule.pattern, rule.action)
+
+        fun addBuiltin(b: BuiltinBlock) {
+            val translation = BuiltinFilters.forRuleId(b.rule.id)
+            if (translation == null) {
+                addPattern(b.rule.id, RuleOrigin.Builtin, b.rule.type, b.rule.pattern, RuleAction.Block)
+                return
+            }
+            val e = Entry(b.rule.id, RuleOrigin.Builtin, b.rule.type, b.rule.pattern, RuleAction.Block)
+            val filters = translation.filters.map { ChromeUrlFilter.parse(it) ?: error("Built-in filter '$it' does not parse") }
+            e.set(filters, if (translation.coversEveryCountryDomain) ChromeEnforcement.Exact else ChromeEnforcement.Partial,
+                if (translation.coversEveryCountryDomain) ChromeFindingReason.Translated else ChromeFindingReason.BuiltinOnlyListedCountryDomains,
+                unverified = true, note = "Query and path matching of these filters follow the A0.3b spike (udm=2 on google.com); other hosts are unchecked.")
+            entries.add(e)
+        }
+
+        fun addPattern(ruleId: String?, origin: RuleOrigin, type: PatternType, pattern: String, action: RuleAction) {
+            val e = Entry(ruleId, origin, type, pattern, action)
+            entries.add(e)
+            when (val compiled = matcher.tryCompile(pattern, type)) {
+                is CompileResult.Error -> e.set(emptyList(), ChromeEnforcement.Exact, ChromeFindingReason.InvalidPatternNeverMatches, note = compiled.message)
+                is CompileResult.Ok -> translate(e, compiled.pattern, action)
+            }
+            // The engine decides a YouTube host by the YouTube mode alone and never reads a URL rule on it (normal state).
+            if (!timeUp && e.filters.isNotEmpty() && e.filters.all { it.hostKind == HostKind.Domain && youtube.isYouTubeHost(it.host) }) {
+                e.set(emptyList(), ChromeEnforcement.Exact, ChromeFindingReason.UrlRuleOnYouTubeHostIgnoredByEngine)
+            }
+        }
+
+        fun translate(e: Entry, p: com.webfilter.core.urls.CompiledPattern, action: RuleAction) {
+            when (p) {
+                is DomainPattern -> e.set(listOf(ChromeUrlFilter(p.host, p.hostKind)), ChromeEnforcement.Exact, ChromeFindingReason.Translated)
+                is WildcardPattern ->
+                    if (action == RuleAction.Block)
+                        e.set(listOf(ChromeUrlFilter(p.host)), ChromeEnforcement.Stricter, ChromeFindingReason.WildcardBlockWidenedToBaseHost,
+                            note = "Chrome cannot match subdomains only: ${p.host} itself is blocked too.")
+                    else
+                        // Written as the host and its subdomains and then checked: kept only if the engine allows the base host too.
+                        e.set(listOf(ChromeUrlFilter(p.host)), ChromeEnforcement.Exact, ChromeFindingReason.Translated)
+                is PrefixPattern -> translatePrefix(e, p, action)
+                is RegexPattern ->
+                    if (action == RuleAction.Block)
+                        e.set(emptyList(), ChromeEnforcement.NotEnforceable, ChromeFindingReason.RegexBlockNotExpressible,
+                            note = "Chrome's URL filters have no regular expressions.")
+                    else
+                        e.set(emptyList(), ChromeEnforcement.Stricter, ChromeFindingReason.RegexAllowNotExpressible,
+                            note = "The URLs this regex allows stay blocked in Chrome.")
+            }
+        }
+
+        fun translatePrefix(e: Entry, p: PrefixPattern, action: RuleAction) {
+            val path = p.path
+            fun filter(pathText: String) = ChromeUrlFilter(p.host, p.hostKind, path = pathText)
+            if (path == "/") { e.set(listOf(filter("")), ChromeEnforcement.Exact, ChromeFindingReason.Translated); return }
+            if (action == RuleAction.Block) {
+                if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
+                else e.set(listOf(filter(path)), ChromeEnforcement.Stricter, ChromeFindingReason.PathBlockIsAPrefixInChrome, unverified = true,
+                    note = "The engine stops at a path-segment boundary; the filter is read as a plain prefix and also blocks ${path}x (assumption, see ChromeUrlFilterModel).")
+            } else {
+                if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
+                else e.set(listOf(filter("$path/")), ChromeEnforcement.Stricter, ChromeFindingReason.PathAllowNeedsTrailingSlash, unverified = true,
+                    note = "Written as $path/ so that a plain-prefix reading cannot open ${path}x; $path itself is not opened.")
+            }
+        }
+
+        fun addYouTube() {
+            fun yt(pattern: String, action: RuleAction, enforcement: ChromeEnforcement, reason: ChromeFindingReason, vararg hosts: String) {
+                entries.add(Entry(null, RuleOrigin.YouTubeMode, PatternType.Domain, pattern, action).also {
+                    it.set(hosts.map { h -> ChromeUrlFilter(h) }, enforcement, reason)
+                })
+            }
+            val hosts = arrayOf("youtube.com", "youtube-nocookie.com", "youtu.be")
+            when (policy.youTube) {
+                YouTubeMode.Off -> {
+                    yt("YouTube (mode off)", RuleAction.Block, ChromeEnforcement.Exact, ChromeFindingReason.YouTubeOffBlocked, *hosts)
+                    yt("YouTube sign-in host", RuleAction.Allow, ChromeEnforcement.Exact, ChromeFindingReason.YouTubeOffBlocked, YouTubeUrlParser.SIGN_IN_HOST)
+                }
+                YouTubeMode.Allowlist -> {
+                    // The engine allows these pages and decides per channel from the page; Chrome cannot see the channel (ANDROID-PLAN section 3).
+                    yt("YouTube (channels mode)", RuleAction.Block, ChromeEnforcement.Stricter, ChromeFindingReason.YouTubeChannelAllowlistBlocksHosts, *hosts)
+                    yt("YouTube sign-in host", RuleAction.Allow, ChromeEnforcement.Exact, ChromeFindingReason.YouTubeOffBlocked, YouTubeUrlParser.SIGN_IN_HOST)
+                }
+                YouTubeMode.Restricted, YouTubeMode.Unrestricted ->
+                    // Allowlist mode of the URL rules would block YouTube, which the engine always lets through in these modes.
+                    if (policy.mode == FilterMode.Allowlist)
+                        yt("YouTube (mode ${policy.youTube})", RuleAction.Allow, ChromeEnforcement.Exact, ChromeFindingReason.YouTubeHostsAllowedInAllowlistMode, *hosts)
+            }
+        }
+
+        // ---- the engine as the oracle ----
+
+        fun engineAllows(url: NormalizedUrl): Boolean {
+            if (evaluator.builtinBlock(policy, url) != null) return false
+            if (timeUp) return evaluator.matchingAlwaysAllowed(policy, url) != null
+            if (youtube.isYouTubeHost(url.host)) return !(policy.youTube == YouTubeMode.Off && !youtube.isSignInHost(url.host))
+            return evaluator.evaluate(policy, url).isAllowed
+        }
+
+        fun blockFilters() = entries.filter { it.isBlock }.flatMap { it.filters }
+        fun allowFilters() = entries.filter { it.isAllow }.flatMap { it.filters }
+
+        /** Probe URLs for the allows and for the blocks near them (same host, a parent host or a subdomain of an allow's host). */
+        fun probes(blocks: List<ChromeUrlFilter>, allows: List<ChromeUrlFilter>): Set<NormalizedUrl> {
+            val allowHosts = allows.map { it.host }.toSet()
+            val allowSuffixes = HashSet<String>()
+            for (h in allowHosts) {
+                var s = h
+                while (true) { allowSuffixes.add(s); val dot = s.indexOf('.'); if (dot < 0) break; s = s.substring(dot + 1) }
+            }
+            val related = blocks.filter { b -> !b.matchesAll && (b.host in allowSuffixes || hasSuffixIn(b.host, allowHosts)) }
+            val out = LinkedHashSet<NormalizedUrl>()
+            for (f in allows + related) for (u in probeUrls(f)) urls.tryNormalize(u)?.let(out::add)
+            return out
+        }
+
+        fun hasSuffixIn(host: String, set: Set<String>): Boolean {
+            var s = host
+            while (true) {
+                if (s in set) return true
+                val dot = s.indexOf('.')
+                if (dot < 0) return false
+                s = s.substring(dot + 1)
+            }
+        }
+
+        fun probeUrls(f: ChromeUrlFilter): List<String> {
+            if (f.matchesAll) return emptyList()
+            val hosts = if (f.exactHost || f.hostKind != HostKind.Domain) listOf(f.host) else listOf(f.host, "zzprobe.${f.host}")
+            val paths = when {
+                f.path.isEmpty() -> listOf("/")
+                f.path.endsWith("/") -> listOf(f.path, f.path + "zzx")
+                else -> listOf(f.path, f.path + "/zzx", f.path + "zzx")
+            }
+            val query = if (f.query.isEmpty()) "" else "?" + f.query.joinToString("&")
+            val port = if (f.port == null) "" else ":${f.port}"
+            return hosts.flatMap { h -> paths.map { p -> "https://" + (if (f.hostKind == HostKind.IPv6) "[$h]" else h) + port + p + query } }
+        }
+
+        /**
+         * Narrows or drops every allow that lets Chrome open a URL the engine blocks, until none does. A narrowed allow is the
+         * exact host (Chrome ranks it above the same host with subdomains); an allow that still leaks is dropped.
+         */
+        fun verifyAllows() {
+            while (true) {
+                val blocks = blockFilters()
+                val allows = allowFilters()
+                if (allows.isEmpty()) return
+                val model = ChromeUrlFilterModel(blocks, allows)
+                val culprits = HashSet<ChromeUrlFilter>()
+                for (url in probes(blocks, allows)) {
+                    if (engineAllows(url)) continue
+                    val verdict = model.evaluate(url)
+                    if (!verdict.blocked) culprits.addAll(verdict.decidingAllows)
+                }
+                if (culprits.isEmpty()) return
+                for (e in entries) {
+                    if (!e.isAllow || e.filters.none { it in culprits }) continue
+                    e.filters = e.filters.mapNotNull { f ->
+                        if (f !in culprits) f
+                        else if (!e.narrowed && !f.exactHost && f.hostKind == HostKind.Domain && f.path.isEmpty() && f.query.isEmpty()) f.withExactHost(true)
+                        else null
+                    }
+                    e.narrowed = true
+                }
+            }
+        }
+
+        /** After [verifyAllows]: classifies the allows that were changed by whether the engine allowed anything they would have opened. */
+        fun classifyChangedAllows() {
+            val model = ChromeUrlFilterModel(blockFilters(), allowFilters())
+            for (e in entries) {
+                if (!e.isAllow || e.filters == e.original) continue
+                val loses = e.original.flatMap(::probeUrls).mapNotNull(urls::tryNormalize).any { engineAllows(it) && model.evaluate(it).blocked }
+                e.enforcement = if (loses) ChromeEnforcement.Stricter else ChromeEnforcement.Exact
+                e.reason = if (loses) ChromeFindingReason.AllowNarrowedOrDropped else ChromeFindingReason.AllowChangedWithoutLoss
+                e.note = (if (e.filters.isEmpty()) "Left out" else "Written as the exact host") + ": Chrome would have opened a URL the engine blocks."
+            }
+        }
+
+        // ---- the result ----
+
+        fun finish(): ChromeCompilation {
+            classifyChangedAllows()
+            val blockSeen = LinkedHashSet<String>()
+            val allowSeen = LinkedHashSet<String>()
+            val findings = ArrayList<ChromeFinding>()
+            for (e in entries) {
+                if (e.filters.isNotEmpty()) {
+                    val seen = if (e.isAllow) allowSeen else blockSeen
+                    val kept = e.filters.filter { f -> val t = f.text(); t in seen || (seen.size < maxEntriesPerList).also { if (it) seen.add(t) } }
+                    if (kept.size < e.filters.size) {
+                        e.enforcement = if (e.isAllow) ChromeEnforcement.Stricter else if (kept.isEmpty()) ChromeEnforcement.NotEnforceable else ChromeEnforcement.Partial
+                        e.reason = ChromeFindingReason.OverEntryLimit
+                        e.note = "Chrome keeps at most $maxEntriesPerList entries per list; ${e.filters.size - kept.size} of ${e.filters.size} did not fit."
+                        e.filters = kept
+                    }
+                }
+                findings.add(ChromeFinding(e.ruleId, e.origin, e.type, e.pattern, e.action, e.enforcement, e.reason, e.unverified,
+                    e.filters.map { it.text() }, e.note))
+            }
+            val youTubeRestrict = if (policy.youTube == YouTubeMode.Unrestricted) 0 else if (role == Role.Child) 2 else 1
+            val policies = ChromePolicySet(
+                restricted = true,
+                urlBlocklist = blockSeen.toList(),
+                urlAllowlist = allowSeen.toList(),
+                incognitoModeAvailability = 1,
+                dnsOverHttpsMode = "off",
+                encryptedClientHelloEnabled = false,
+                forceGoogleSafeSearch = true,
+                forceYouTubeRestrict = youTubeRestrict,
+            )
+            return ChromeCompilation(policies, findings)
+        }
+    }
+
+    companion object {
+        /**
+         * Chrome's limit on the entries of a URL list. ASSUMPTION: it applies to each of `URLBlocklist` and `URLAllowlist`
+         * separately (Chromium's documentation says 1,000 entries per policy); whether it is per list or combined is not
+         * verified on a device. Entries beyond it are reported, never silently dropped.
+         */
+        const val MAX_ENTRIES_PER_LIST = 1000
+    }
+}
