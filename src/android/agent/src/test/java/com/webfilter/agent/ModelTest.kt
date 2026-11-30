@@ -74,8 +74,8 @@ class ModelTest {
             assertFalse(UserManager.DISALLOW_DEBUGGING_FEATURES in off)
             assertTrue(UserManager.DISALLOW_DEBUGGING_FEATURES in on)
         }
-        // The gradle debug build type sets the flag to false (BuildConfig is generated from it).
-        assertFalse(BuildConfig.ENFORCE_DEBUGGING_RESTRICTION)
+        // The gradle build type sets the flag: off in debug (adb stays usable), on in release.
+        assertEquals(!BuildConfig.DEBUG, BuildConfig.ENFORCE_DEBUGGING_RESTRICTION)
     }
 
     @Test fun childPlanHasEveryRestrictionFromThePlan() {
