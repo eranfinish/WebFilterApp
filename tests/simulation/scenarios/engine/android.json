@@ -88,7 +88,7 @@
         { "do": "expectTime", "member": "yoav", "state": "expired", "usedMinutes": 60, "limitMinutes": 60, "remainingMinutes": 0 },
         { "do": "navigate", "member": "yoav", "device": "pc-kids", "url": "https://www.wikipedia.org/", "expect": { "decision": "block", "reason": "blocked_daily_limit" } },
         { "do": "app", "member": "yoav", "device": "tablet-kids", "app": { "package": "com.example.game" }, "expect": { "decision": "block", "reason": "blocked_daily_limit" } },
-        { "do": "expectEvents", "type": "time_warning", "member": "yoav", "expect": { "count": 1, "items": [ { "at": "15:50", "remainingMinutes": 10 } ] } },
+        { "do": "expectEvents", "type": "time_warning", "member": "yoav", "expect": { "count": 3, "items": [ { "at": "15:50", "remainingMinutes": 10 }, { "at": "15:55", "remainingMinutes": 5 }, { "at": "15:59", "remainingMinutes": 1 } ] } },
         { "do": "expectEvents", "type": "time_expired", "member": "yoav", "expect": { "count": 1, "items": [ { "at": "16:00" } ] } }
       ]
     },

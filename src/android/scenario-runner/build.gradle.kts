@@ -11,6 +11,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // IdnMapper backed by ICU4J (tests and tools only; the device uses android.icu).
+    implementation(testFixtures(project(":core")))
     testImplementation(kotlin("test"))
 }
 
