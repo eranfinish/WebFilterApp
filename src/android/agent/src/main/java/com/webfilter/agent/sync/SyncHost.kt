@@ -63,7 +63,7 @@ class SyncHost private constructor(private val context: Context) {
     private val snapshots = SnapshotStore(File(dir, "snapshot.json"))
     private val urls = UrlNormalizer(AndroidIcuIdnMapper())
     private val requests = SiteRequestFactory(urls)
-    private val deviceId = meta.load().deviceId
+    val deviceId: String = meta.load().deviceId
     private val core = AgentCore(deviceId, Decider(urls))
     private val distributor = PolicyDistributor(AndroidChildChannel(context), deviceId)
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "wf-sync-host").apply { isDaemon = true } }
@@ -138,6 +138,14 @@ class SyncHost private constructor(private val context: Context) {
             lastSnapshotAtMillis = m.lastSnapshotAtMillis,
             snapshotVersion = m.lastSnapshotVersion,
         )
+    }
+
+    /**
+     * Takes a snapshot document as if the hub had sent it: stored, applied, delivered to the children. For the instrumented tests
+     * (no hub needed) and diagnostics; the hub's own snapshots arrive through the session.
+     */
+    fun acceptSnapshot(json: String) {
+        delegate.onSnapshot(com.webfilter.hubclient.HubJson.decodeFromString(com.webfilter.hubclient.SnapshotDto.serializer(), json))
     }
 
     /** The policy slice of the Android user with [accountId], from the last snapshot (the hub's, or the stored copy). */

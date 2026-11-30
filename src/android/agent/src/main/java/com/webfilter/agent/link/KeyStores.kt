@@ -57,7 +57,8 @@ internal data class KeySlots(val active: String? = null, val pending: String? = 
 class SlotKeyStore(
     private val backend: KeyBackend,
     private val slotsFile: File,
-    private val newAlias: () -> String = { "wf-hub-" + java.util.UUID.randomUUID().toString().replace("-", "") },
+    private val prefix: String = PREFIX,
+    private val newAlias: () -> String = { prefix + java.util.UUID.randomUUID().toString().replace("-", "") },
 ) : DeviceKeyStore {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -72,7 +73,7 @@ class SlotKeyStore(
     override fun createPendingKey(): KeyPair {
         val current = slots()
         val keep = setOfNotNull(current.active)
-        backend.aliases().filter { it !in keep && it.startsWith(PREFIX) }.forEach { backend.delete(it) }
+        backend.aliases().filter { it !in keep && it.startsWith(prefix) }.forEach { backend.delete(it) }
         val alias = newAlias()
         val pair = backend.generate(alias)
         save(current.copy(pending = alias))
@@ -104,7 +105,7 @@ class SlotKeyStore(
     override fun deleteAll() {
         val current = slots()
         listOfNotNull(current.active, current.pending).forEach { runCatching { backend.delete(it) } }
-        backend.aliases().filter { it.startsWith(PREFIX) }.forEach { runCatching { backend.delete(it) } }
+        backend.aliases().filter { it.startsWith(prefix) }.forEach { runCatching { backend.delete(it) } }
         save(KeySlots())
     }
 
