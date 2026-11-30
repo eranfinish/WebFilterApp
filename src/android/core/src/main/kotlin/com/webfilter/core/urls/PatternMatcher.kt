@@ -115,8 +115,9 @@ class PatternMatcher(private val urls: UrlNormalizer) {
             PatternType.Prefix -> return compilePrefix(text)
             PatternType.Regex -> {
                 if (!Re2Subset.isCompatible(text)) return CompileResult.Error("The regular expression uses a feature RE2 does not support.")
+                val java = Re2Subset.toJava(text) ?: return CompileResult.Error("The regular expression uses a construct this engine does not translate.")
                 return try {
-                    CompileResult.Ok(RegexPattern(text, Pattern.compile(Re2Subset.toJava(text), REGEX_FLAGS)))
+                    CompileResult.Ok(RegexPattern(text, Pattern.compile(java, REGEX_FLAGS)))
                 } catch (e: PatternSyntaxException) {
                     CompileResult.Error("Invalid regular expression: ${e.description}")
                 }
@@ -207,6 +208,105 @@ object Re2Subset {
         return !inClass
     }
 
-    /** RE2's `(?P<name>` is Java's `(?<name>`. */
-    fun toJava(pattern: String): String = pattern.replace("(?P<", "(?<")
+    private val QUANTIFIER = Regex("""\{(\d+)(,(\d*))?}""")
+    private const val MAX_REPEAT = 1000
+
+    /**
+     * Translates a pattern written for .NET/RE2 into Java syntax, or returns null for what is not translated. Java and .NET
+     * disagree on constructs that would silently change what a rule matches: a `{` that does not start a quantifier is a
+     * literal in .NET and an error in Java; `&&` and a nested `[` inside a class are literals in .NET but operators in Java;
+     * Java has escapes (`\h`, `\R`, `\Q`) that .NET and RE2 do not. Not translated (the rule then never matches): class
+     * subtraction (`[a-z-[aeiou]]`), the inline option `n`, `(?P<name>`, unknown escapes, repeat counts above 1000.
+     */
+    fun toJava(pattern: String): String? {
+        val sb = StringBuilder(pattern.length + 8)
+        var inClass = false
+        var i = 0
+        while (i < pattern.length) {
+            val c = pattern[i]
+            if (c == '\\') {
+                if (i + 1 >= pattern.length) return null
+                val n = pattern[i + 1]
+                when {
+                    n in '0'..'9' -> return null
+                    isAsciiLetter(n) -> when (n) {
+                        'd', 'D', 'w', 'W', 's', 'S', 'A', 'z', 't', 'n', 'r', 'f', 'e', 'a' -> sb.append('\\').append(n)
+                        'b', 'B' -> { if (inClass) return null; sb.append('\\').append(n) }
+                        'v' -> sb.append("\\x0B")
+                        'x' -> { if (!hex(pattern, i + 2, 2)) return null; sb.append(pattern, i, i + 4); i += 2 }
+                        'u' -> { if (!hex(pattern, i + 2, 4)) return null; sb.append(pattern, i, i + 6); i += 4 }
+                        'c' -> { if (i + 2 >= pattern.length || !isAsciiLetter(pattern[i + 2])) return null; sb.append(pattern, i, i + 3); i += 1 }
+                        'p', 'P' -> {
+                            val close = if (i + 2 < pattern.length && pattern[i + 2] == '{') pattern.indexOf('}', i + 3) else -1
+                            if (close < 0) return null
+                            sb.append(pattern, i, close + 1)
+                            i = close - 1
+                        }
+                        else -> return null
+                    }
+                    else -> sb.append('\\').append(n)
+                }
+                i += 2
+                continue
+            }
+            if (inClass) {
+                when {
+                    c == ']' -> { inClass = false; sb.append(c) }
+                    c == '[' -> sb.append("\\[")
+                    c == '&' -> sb.append("\\&")
+                    c == '-' && i + 1 < pattern.length && pattern[i + 1] == '[' -> return null
+                    else -> sb.append(c)
+                }
+                i++
+                continue
+            }
+            when (c) {
+                '[' -> {
+                    inClass = true
+                    sb.append('[')
+                    if (i + 1 < pattern.length && pattern[i + 1] == '^') { sb.append('^'); i++ }
+                    if (i + 1 < pattern.length && pattern[i + 1] == ']') { sb.append("\\]"); i++ }
+                }
+                '{' -> {
+                    val m = QUANTIFIER.matchAt(pattern, i)
+                    if (m == null) sb.append("\\{")
+                    else {
+                        val low = m.groupValues[1]
+                        val high = m.groupValues[3].ifEmpty { low }
+                        if (low.length > 4 || high.length > 4 || low.toInt() > MAX_REPEAT || high.toInt() > MAX_REPEAT) return null
+                        sb.append(m.value)
+                        i += m.value.length - 1
+                    }
+                }
+                '(' -> {
+                    if (i + 1 < pattern.length && pattern[i + 1] == '?') {
+                        val rest = pattern.substring(i + 2)
+                        when {
+                            rest.startsWith("P<") -> return null
+                            rest.startsWith("'") -> {
+                                val end = rest.indexOf('\'', 1)
+                                if (end < 2) return null
+                                sb.append("(?<").append(rest, 1, end).append('>')
+                                i += 2 + end
+                            }
+                            else -> {
+                                val opt = Regex("^[a-z]*(-[a-z]*)?[:)]").find(rest)
+                                if (opt != null && opt.value.contains('n')) return null
+                                sb.append("(?")
+                                i++
+                            }
+                        }
+                    } else sb.append(c)
+                }
+                else -> sb.append(c)
+            }
+            i++
+        }
+        return if (inClass) null else sb.toString()
+    }
+
+    private fun isAsciiLetter(c: Char) = c in 'a'..'z' || c in 'A'..'Z'
+
+    private fun hex(s: String, from: Int, count: Int): Boolean =
+        from + count <= s.length && (from until from + count).all { s[it] in '0'..'9' || s[it] in 'a'..'f' || s[it] in 'A'..'F' }
 }

@@ -1,0 +1,24 @@
+{
+  "createRequest": {
+    "request": {
+      "id": "x",
+      "memberId": "m1",
+      "deviceId": "d1",
+      "kind": "url",
+      "target": "https://a.example/",
+      "targetKey": "a.example",
+      "createdAt": "2026-11-01T16:00:00+02:00",
+      "status": "pending"
+    }
+  },
+  "createRequestResult": {
+    "result": "created",
+    "requestId": "ar-3"
+  },
+  "changeEvent": {
+    "version": 9
+  },
+  "uploadResult": {
+    "settingsVersion": 9
+  }
+}

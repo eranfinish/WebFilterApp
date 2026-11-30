@@ -21,5 +21,6 @@ tasks.test {
     useJUnitPlatform()
     // The differential corpus is read from the source tree (written by tests/AndroidCorpus).
     systemProperty("webfilter.corpus", projectDir.resolve("src/test/resources/corpus").absolutePath)
+    systemProperty("webfilter.fixtures", rootProject.projectDir.resolve("../../tests/simulation/fixtures").canonicalPath)
     systemProperty("webfilter.golden", projectDir.resolve("src/test/resources/golden").absolutePath)
 }

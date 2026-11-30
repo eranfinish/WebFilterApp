@@ -13,6 +13,7 @@ import com.webfilter.core.model.Rule
 import com.webfilter.core.model.RuleAction
 import com.webfilter.core.model.YouTubeChannel
 import com.webfilter.core.model.YouTubeMode
+import com.webfilter.core.text.Net
 import com.webfilter.core.time.MemberTimeRules
 import com.webfilter.core.time.TimeCalculator
 import com.webfilter.core.time.TimeQuery
@@ -237,7 +238,7 @@ class Decider(val urls: UrlNormalizer = UrlNormalizer()) {
     private fun resolveChannel(config: FamilyConfig, memberId: String, page: YouTubePage, parsed: YouTubeUrl): String? {
         page.channelId?.let { return it }
         parsed.channelId?.let { return it }
-        val handle = (page.handle ?: parsed.handle)?.lowercase() ?: return null
+        val handle = (page.handle ?: parsed.handle)?.let { Net.lowerInvariant(it) } ?: return null
         return config.youTubeChannels.filter { it.memberId == null || it.memberId == memberId }
             .firstOrNull { it.handle.equals(handle, ignoreCase = true) }?.channelId
     }

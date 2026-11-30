@@ -2,7 +2,6 @@ package com.webfilter.core.text
 
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
-import java.util.Locale
 
 /**
  * Text helpers with the exact semantics of the .NET calls the C# engine uses (the JDK's differ: whitespace, lone
@@ -25,7 +24,23 @@ object Net {
         return s.substring(start, end)
     }
 
-    fun lowerInvariant(s: String): String = s.lowercase(Locale.ROOT)
+    /**
+     * `ToLowerInvariant`: simple one-to-one case mapping per code point (no special casing: the JDK's `lowercase` turns
+     * U+0130 into two characters), and U+0130 itself stays as it is, as in .NET's invariant culture.
+     */
+    fun lowerInvariant(s: String): String {
+        var plain = true
+        for (c in s) if (c.code >= 0x80 || c in 'A'..'Z') { plain = false; break }
+        if (plain) return s
+        val sb = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            sb.appendCodePoint(if (cp == 0x130) cp else Character.toLowerCase(cp))
+            i += Character.charCount(cp)
+        }
+        return sb.toString()
+    }
 
     /** UTF-8 of `length` chars at `index`; a lone surrogate encodes as U+FFFD, like .NET. */
     fun utf8(input: String, index: Int, length: Int): ByteArray {
