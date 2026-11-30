@@ -30,7 +30,10 @@ interface DeviceKeyStore {
 
     fun discardPending()
 
-    /** The key the current pairing's certificate was issued for, or null when there is none. */
+    /**
+     * The key the current pairing's certificate was issued for. Null only when the key is definitely absent; throw when the key
+     * store cannot be read right now (locked, unavailable), so a transient failure is never taken for "no key".
+     */
     fun activeKey(): KeyPair?
 
     /** Removes the active and the pending key. */

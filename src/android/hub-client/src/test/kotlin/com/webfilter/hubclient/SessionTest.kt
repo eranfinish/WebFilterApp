@@ -95,6 +95,17 @@ class SessionTest {
     }
 
     @Test
+    fun aChangeMadeWhileTheStreamWasDownIsPickedUpWhenItReconnects() {
+        val device = PairedDevice(hub)
+        hub.streamWaitMillis = 100
+        started(device, testTimings(poll = 60_000))
+        assertEquals(1, device.delegate.snapshots.poll(5, TimeUnit.SECONDS)!!.version)
+        // No push at all: the hub only changed. The next (re)connected stream must wake the sync by itself.
+        hub.snapshotVersion = 9
+        assertEquals(9, device.delegate.snapshots.poll(4, TimeUnit.SECONDS)?.version)
+    }
+
+    @Test
     fun goesOfflineWhenTheHubFailsAndRecoversByItself() {
         val device = PairedDevice(hub)
         started(device, testTimings(poll = 50))
@@ -184,6 +195,14 @@ class SessionTest {
         device.keys.commitPending() // another key than the certificate was issued for
         assertNull(HubSession.open(device.credentials, device.keys, device.queue, device.delegate))
         assertNull(device.credentials.load(), "the half-pairing is removed")
+    }
+
+    @Test
+    fun anAbsentKeyDoesNotWipeTheStoredPairing() {
+        val device = PairedDevice(hub)
+        device.keys.deleteAll()
+        assertNull(HubSession.open(device.credentials, device.keys, device.queue, device.delegate))
+        assertNotNull(device.credentials.load(), "kept: the key may only be unreadable right now")
     }
 
     // ---- unregister ---------------------------------------------------------------------------------------------------

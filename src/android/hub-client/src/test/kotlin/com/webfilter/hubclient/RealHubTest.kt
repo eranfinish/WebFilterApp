@@ -97,6 +97,13 @@ class RealHubTest {
         println("A2-real-hub: settings change reached the client in $millis ms")
         assertTrue(millis < 5_000, "took $millis ms")
 
+        // The bundle lists this device as Android, with its account unlinked (a parent links it on the "new account" card).
+        val device = pushed.settings.jsonObject.getValue("devices").jsonArray.single { it.jsonObject.getValue("id").jsonPrimitive.content == "android-e2e" }.jsonObject
+        assertEquals("android", device.getValue("os").jsonPrimitive.content)
+        val account = device.getValue("accounts").jsonArray.single().jsonObject
+        assertEquals("android-user:10", account.getValue("accountId").jsonPrimitive.content)
+        assertNull(account["member"]?.takeUnless { it is kotlinx.serialization.json.JsonNull })
+
         // ---- an access request, sent at once ----
         val sent = session.submitRequest(RequestDraft.forApp("noa", "Com.Example.Game", "please"))
         assertEquals(RequestOutcome.Created, sent.outcome)

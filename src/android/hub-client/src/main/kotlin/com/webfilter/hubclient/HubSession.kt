@@ -281,6 +281,9 @@ class HubSession private constructor(
                         if (first) {
                             backoff.reset()
                             first = false
+                            // The hub sends nothing to catch up on when a stream (re)connects: a change made while it was
+                            // down would wait for the poll. One sync now closes that gap.
+                            wake.release()
                         }
                         if (line.startsWith("data:")) wake.release()
                     }
@@ -334,10 +337,13 @@ class HubSession private constructor(
         if (!response.isSuccessful) throw HubHttpException(response.code)
     }
 
+    private val stateLock = Any()
+
     private fun setState(next: HubState) {
-        if (finished.get()) return
-        if (state == next) return
-        state = next
+        synchronized(stateLock) {
+            if (finished.get() || state == next) return
+            state = next
+        }
         delegate.onStateChanged(next)
     }
 
@@ -347,13 +353,15 @@ class HubSession private constructor(
     }
 
     private fun stopWith(final: HubState) {
-        if (!finished.compareAndSet(false, true)) return
-        running.set(false)
+        synchronized(stateLock) {
+            if (!finished.compareAndSet(false, true)) return
+            running.set(false)
+            state = final
+        }
         try {
             credentialStore.clear()
             keys.deleteAll()
         } finally {
-            state = final
             delegate.onStateChanged(final)
             wake.release()
             dispatcher.cancelAll()
@@ -364,8 +372,10 @@ class HubSession private constructor(
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
         /**
-         * The session for the stored pairing, or null when there is none (never paired, revoked, or the key and certificate no
-         * longer belong together: then the half-pairing is removed so the user pairs again).
+         * The session for the stored pairing, or null when there is none (never paired, revoked, no key, or the key and certificate
+         * no longer belong together). Only a key that is present but does not match its certificate removes the stored pairing, so
+         * that the user pairs again; an absent key leaves it alone ([DeviceKeyStore.activeKey] must throw, not return null, when
+         * the key store cannot be read right now).
          */
         fun open(
             credentialStore: CredentialStore,
@@ -379,7 +389,8 @@ class HubSession private constructor(
             val key = keys.activeKey()
             val ca = CertChecks.parse(credentials.hubCaDer)
             val certificate = CertChecks.parse(credentials.clientCertificateDer)
-            if (key == null || !certificate.publicKey.encoded.contentEquals(key.public.encoded)) {
+            if (key == null) return null
+            if (!certificate.publicKey.encoded.contentEquals(key.public.encoded)) {
                 credentialStore.clear()
                 return null
             }
