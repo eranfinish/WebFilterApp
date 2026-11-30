@@ -51,9 +51,14 @@ a shell am start-user -w "$CHILD_ID"
 a shell pm install-existing --user "$CHILD_ID" $PKG.test
 sleep 10   # the child's first policy pass and its DeviceAdminService start
 
+# A background user stops itself about 30 s after it was started (A3 finding), so it is started again right before each stage.
+startchild() { a shell am start-user -w "$CHILD_ID" >/dev/null; sleep 3; }
+
 echo "== S1 user 0: push a policy to the running child"
+startchild
 run "" "" "$T.BridgeUser0Test#pushesPolicyToTheRunningChild,$T.BridgeUser0Test#aPolicyForAnotherAccountIsRefusedByTheChild"
 echo "== S2 child: it was stored and applied to Chrome"
+startchild
 run "--user $CHILD_ID" "" "$T.BridgeChildTest#pushedPolicyIsStoredAndAppliedToChrome,$T.BridgeChildTest#aPolicyAddressedToAnotherUserIsRefusedInsideTheChild"
 
 echo "== S3 user 0: a snapshot (and, if given, a real hub)"
@@ -62,7 +67,17 @@ if [ -n "$HUB_HOST" ] && [ -n "$HUB_CODE" ]; then
   run "" "-e hubHost $HUB_HOST -e hubCode $HUB_CODE" "$T.RealHubDeviceTest"
 fi
 
-echo "== S4 child: pull, Chrome restrictions, the share target"
-run "--user $CHILD_ID" "" "$T.BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows,$T.ChromeRestrictionsDeviceTest,$T.ShareActivityDeviceTest"
+echo "== S4 child: pull and Chrome restrictions"
+startchild
+run "--user $CHILD_ID" "" "$T.BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows,$T.ChromeRestrictionsDeviceTest"
+
+echo "== S5 child, on screen: the share target (UiAutomator sees only the current user, as in A3)"
+a shell am switch-user "$CHILD_ID"; sleep 8
+# Dismiss the (PIN-less) keyguard of the freshly switched-to user, as ChildSettingsUiTest does.
+a shell input keyevent 82; a shell input swipe 540 1800 540 600 50
+# By default the device is not paired: the child is told so. With a real hub paired in S3 and the child's account linked
+# by a parent, pass -e expectShare share_sent through EXPECT_SHARE.
+run "--user $CHILD_ID" "-e expectShare ${EXPECT_SHARE:-share_not_paired}" "$T.ShareActivityDeviceTest"
+a shell am switch-user 0
 
 if [ "$fail" = 0 ]; then echo "ALL A4 STAGES PASSED"; else echo "SOME A4 STAGES FAILED"; exit 1; fi

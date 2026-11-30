@@ -30,7 +30,7 @@ class ChildBridgeService : Service() {
             // Identity first, from the Binder; nothing in `data` is used for it.
             val caller = CallerInfo.current(applicationContext)
             if (!caller.isOurApp(applicationContext) || !CallerCheck.isParentUser(caller.uid, Process.myUid())) {
-                Log.w(TAG, "child bridge: refused uid ${caller.uid}")
+                Log.w(TAG, "child bridge: refused $caller")
                 reply?.writeNoException()
                 reply?.writeInt(BridgeStatus.REFUSED_CALLER)
                 return true
@@ -81,7 +81,7 @@ class ParentBridgeService : Service() {
             val caller = CallerInfo.current(applicationContext)
             val child = if (caller.isOurApp(applicationContext)) resolveChild(caller.uid) else null
             if (child == null) {
-                Log.w(TAG, "parent bridge: refused uid ${caller.uid}")
+                Log.w(TAG, "parent bridge: refused $caller")
                 reply?.writeNoException()
                 reply?.writeInt(BridgeStatus.REFUSED_CALLER)
                 return true

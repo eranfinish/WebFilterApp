@@ -99,6 +99,12 @@ class CallerInfo(val uid: Int, val packages: List<String>) {
         }
     }
 
-    /** Our own package, running under [uid]'s user. */
-    fun isOurApp(context: Context): Boolean = context.packageName in packages && CallerCheck.isSameApp(uid, Process.myUid())
+    /**
+     * Our own app, running under [uid]'s user. The app id of the Binder uid is the identity (our app has no shared uid, so the
+     * app id belongs to our package alone). The package list is NOT required: across users it may come back empty when package
+     * visibility filters it, and refusing on that would cut the bridge in both directions. It is kept for the log only.
+     */
+    fun isOurApp(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = CallerCheck.isSameApp(uid, Process.myUid())
+
+    override fun toString() = "uid=$uid user=${CallerCheck.userIdOf(uid)} appId=${CallerCheck.appIdOf(uid)} packages=$packages (ours: appId ${CallerCheck.appIdOf(Process.myUid())})"
 }

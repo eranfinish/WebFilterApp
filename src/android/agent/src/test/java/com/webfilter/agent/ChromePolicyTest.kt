@@ -151,8 +151,41 @@ class ChromePolicyTest {
             ),
         )
         val r = compile(snap, NOA)
-        assertEquals(listOf("ok.com"), list(r, "URLBlocklist"))
-        assertEquals(2, r.notes.count { "not mapped" in it })
+        assertEquals(setOf("ok.com", "example.com/path"), list(r, "URLBlocklist")!!.toSet())
+        assertEquals(1, r.notes.count { "not mapped" in it }, "only the wildcard")
+    }
+
+    // The two rule shapes the hub's Approve writes for a url request (WebFilter.Core Engine/HubCore.cs): a whole site is a
+    // Domain allow rule named by the request's target key (host without "www."); one page is a Prefix allow rule "host/path".
+    // Both carry the member and, when the parent chose a duration, an expiry; ids are "req-N".
+
+    private val blockedBySocial = TestBundles.bundle(
+        categories = mapOf("social" to listOf("tiktok.com", "example.com")),
+        memberCategories = listOf(MemberCategoryDto("noa", "social", "block")),
+    )
+
+    @Test fun aWholeSiteApprovalAsTheHubWritesItOpensTheSiteAndItsWwwHost() {
+        val approved = blockedBySocial.copy(version = 6, rules = listOf(rule("req-1", "noa", "example.com", "allow", type = "domain", expiresAt = "2026-11-30T13:00:00Z")))
+        val r = compile(TestBundles.snapshot(approved), NOA)
+        assertEquals(listOf("example.com"), list(r, "URLAllowlist"))
+        assertTrue("example.com" in list(r, "URLBlocklist")!!, "the category block stays; the allow entry is the more specific answer")
+        // the engine agrees that the approval opens www.example.com (a Domain rule covers subdomains)
+        val e = engine(TestBundles.snapshot(approved), NOA)
+        assertTrue(e.explainUrl("https://www.example.com/x", now).isAllowed)
+    }
+
+    @Test fun aSinglePageApprovalAsTheHubWritesItBecomesAHostAndPathAllowEntry() {
+        val approved = blockedBySocial.copy(version = 6, rules = listOf(rule("req-2", "noa", "example.com/videos/42", "allow", type = "prefix")))
+        val r = compile(TestBundles.snapshot(approved), NOA)
+        assertEquals(listOf("example.com/videos/42"), list(r, "URLAllowlist"))
+        assertTrue(r.notes.none { "not mapped" in it })
+    }
+
+    @Test fun aPageApprovalWithAQueryIsReportedNotInvented() {
+        val approved = blockedBySocial.copy(rules = listOf(rule("req-3", "noa", "example.com/watch?v=1", "allow", type = "prefix")))
+        val r = compile(TestBundles.snapshot(approved), NOA)
+        assertNull(list(r, "URLAllowlist"))
+        assertTrue(r.notes.any { "req-3" in it })
     }
 
     @Test fun internationalNamesAreWrittenAsPunycode() {

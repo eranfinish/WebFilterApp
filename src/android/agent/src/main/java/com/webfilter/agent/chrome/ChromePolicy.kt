@@ -59,13 +59,15 @@ object FailClosedChromePolicy {
 /**
  * PLACEHOLDER until `ChromePolicyCompiler` lands. It maps only what a URL filter can express by host:
  *  - unlinked account: block `*`, allow the always-allowed global domain rules (mirrors `Decider.unlinkedUrl`);
- *  - restricted member, blocklist mode: block the domain rules and the blocked categories' domains, allow the domain allow
- *    rules (that is how an approved request, which the hub turns into an allow rule, reaches Chrome);
+ *  - restricted member, blocklist mode: block the domain rules and the blocked categories' domains, allow the allow rules
+ *    (that is how an approved request reaches Chrome: `HubCore.Approve` adds a `Domain` allow rule with the request's target key
+ *    for a whole site, or a `Prefix` allow rule "host/path" for one page, expiring when the parent chose a duration);
  *  - restricted member, allowlist mode: block `*`, allow the domain allow rules and the allowed categories' domains;
  *  - unrestricted member: block the adult category when the family baseline says so;
  *  - paused (parent or local): no URL lists.
- * Known gaps, all for the real compiler: wildcard, prefix and regex rules (a blocked one is NOT blocked here; an allowed one is
- * not opened here); homework mode; time windows and daily limits; built-in blocks (image search, AI mode); YouTube modes;
+ * Known gaps, all for the real compiler: wildcard and regex rules, and prefix rules with a query (a blocked one is NOT blocked
+ * here; an allowed one is not opened here); a prefix rule is Chrome's plain path prefix, which also matches "/pathfoo" where the
+ * engine stops at a segment boundary; homework mode; time windows and daily limits; built-in blocks (image search, AI mode); YouTube modes;
  * SafeSearch/Restricted; the 1000-entry ceiling (entries beyond it are dropped, which fails open for a blocklist). The
  * [TunnelVeto][com.webfilter.agent.child.TunnelVeto] covers domain-level blocks in the tunnel meanwhile.
  */
@@ -84,6 +86,17 @@ class PlaceholderChromePolicySource(private val urls: UrlNormalizer = UrlNormali
         fun host(pattern: String, ruleId: String): String? {
             val (h, kind) = urls.tryNormalizeHost(pattern.trim()) ?: run { notes += "rule $ruleId: '$pattern' is not a host"; return null }
             return if (kind == HostKind.Domain || kind == HostKind.IPv4) h else null.also { notes += "rule $ruleId: IPv6 host skipped" }
+        }
+
+        /** A prefix rule "host/path" (what a page-scope approval creates) as a Chrome filter: host and path prefix, nothing else. */
+        fun prefix(pattern: String, ruleId: String): String? {
+            val text = pattern.trim()
+            val slash = text.indexOf('/')
+            val hostPart = if (slash < 0) text else text.substring(0, slash)
+            val path = if (slash < 0) "" else text.substring(slash)
+            if (path.any { it == '?' || it == '#' || it == '*' || it == ' ' }) { notes += "rule $ruleId: prefix with query or wildcard not mapped"; return null }
+            val h = host(hostPart, ruleId) ?: return null
+            return h + path
         }
 
         fun categoryDomains(category: String, action: RuleAction) {
@@ -105,8 +118,11 @@ class PlaceholderChromePolicySource(private val urls: UrlNormalizer = UrlNormali
             } else {
                 val rules = config.rules.filter { (it.memberId == null || it.memberId == memberId) && it.isActiveAt(now) }
                 for (r in rules) {
-                    if (r.type != PatternType.Domain) { notes += "rule ${r.id}: ${r.type} not mapped"; continue }
-                    val h = host(r.pattern, r.id) ?: continue
+                    val h = when (r.type) {
+                        PatternType.Domain -> host(r.pattern, r.id)
+                        PatternType.Prefix -> prefix(r.pattern, r.id)
+                        else -> { notes += "rule ${r.id}: ${r.type} not mapped"; null }
+                    } ?: continue
                     if (r.action == RuleAction.Block) block += h else allow += h
                 }
                 for (mc in config.memberCategories.filter { it.memberId == memberId }) categoryDomains(mc.category, mc.action)

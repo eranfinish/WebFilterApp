@@ -73,7 +73,8 @@ import javax.net.ssl.X509ExtendedKeyManager
 //   S1 user 0 : BridgeUser0Test#pushesPolicyToTheRunningChild
 //   S2 child  : BridgeChildTest#pushedPolicyIsStoredAndAppliedToChrome
 //   S3 user 0 : BridgeUser0Test#acceptsASnapshotForTheChild  (and RealHubDeviceTest when -e hubHost / -e hubCode are given)
-//   S4 child  : BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows, ChromeRestrictionsDeviceTest, ShareActivityDeviceTest
+//   S4 child  : BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows, ChromeRestrictionsDeviceTest
+//   S5 child, switched to and unlocked (UiAutomator sees only the current user): ShareActivityDeviceTest
 
 private fun context(): Context = InstrumentationRegistry.getInstrumentation().targetContext
 private fun arg(name: String): String? = InstrumentationRegistry.getArguments().getString(name)

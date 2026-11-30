@@ -95,7 +95,7 @@ object ChildRuntime {
         }
     }
 
-    /** True when user 0 answered (with a policy or with "none yet"); false when it could not be reached. */
+    /** True when user 0 answered with a policy; false when it could not be reached or has none yet (the caller retries). */
     private fun pullOnce(context: Context): Boolean = try {
         val json = ParentBridgeClient(context).pullPolicy()
         if (json != null) takePolicy(context, json)
