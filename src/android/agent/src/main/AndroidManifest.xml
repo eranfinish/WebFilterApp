@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
+    <!-- A4 integration: hub sync and QR pairing. The camera is optional: the code can be typed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Package visibility (targetSdk 30+): needed to see Chrome for setUninstallBlocked. -->
     <queries>
         <package android:name="com.android.chrome" />
@@ -38,6 +43,45 @@
                 <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
             </intent-filter>
         </receiver>
+
+        <!-- A4 integration: pairing screen, share target, always-on admin service, cross-user bridges. -->
+        <activity
+            android:name=".ui.PairingActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".share.ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|layoutDirection|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".admin.AgentAdminService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".bridge.ParentBridgeService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN" />
+
+        <service
+            android:name=".bridge.ChildBridgeService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN" />
+        <!-- end A4 integration -->
 
         <receiver
             android:name=".admin.BootReceiver"
