@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using WebFilter.Contracts.Hub;
 using WebFilter.Core.Engine;
 using WebFilter.Core.Model;
 using WebFilter.Service.Hub;
@@ -667,6 +668,67 @@ public sealed class HubSyncTests : IAsyncLifetime
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    private IReadOnlyList<string>? StoredCapabilities(string deviceId) =>
+        _hub.WithHub((hub, _) => hub.Config.Devices.Single(d => d.Id == deviceId).Capabilities);
+
+    private UploadDto UploadWith(IReadOnlyList<string>? capabilities) => new("laptop-yoav", [], [], [], null, capabilities);
+
+    /// <summary>ANDROID-PLAN §5.1: a device says what it enforces; unknown names are dropped, an unchanged report does not move the version, and it outlives a restart.</summary>
+    [Fact]
+    public async Task What_a_device_reports_it_enforces_is_stored_once_cleaned_and_kept_across_a_restart()
+    {
+        Assert.Null(StoredCapabilities("laptop-yoav"));
+
+        var before = HubVersion;
+        _hub.IngestUpload("laptop-yoav", UploadWith([DeviceCapabilities.ScreenTime, "somethingNewer", DeviceCapabilities.UrlDomain, DeviceCapabilities.UrlDomain]));
+        Assert.Equal([DeviceCapabilities.UrlDomain, DeviceCapabilities.ScreenTime], StoredCapabilities("laptop-yoav"));
+        Assert.Equal(before + 1, HubVersion);
+
+        // Agents upload every few seconds: the same report again, in another order, changes nothing and pushes nothing.
+        _hub.IngestUpload("laptop-yoav", UploadWith([DeviceCapabilities.UrlDomain, DeviceCapabilities.ScreenTime]));
+        _hub.IngestUpload("laptop-yoav", UploadWith([DeviceCapabilities.ScreenTime, DeviceCapabilities.UrlDomain]));
+        Assert.Equal(before + 1, HubVersion);
+
+        // An upload without the field (a Windows agent) neither clears nor sets anything.
+        _hub.IngestUpload("laptop-yoav", UploadWith(null));
+        Assert.Equal([DeviceCapabilities.UrlDomain, DeviceCapabilities.ScreenTime], StoredCapabilities("laptop-yoav"));
+        Assert.Equal(before + 1, HubVersion);
+
+        // A real change moves the version again; the bundle agents receive carries it.
+        _hub.IngestUpload("laptop-yoav", UploadWith([DeviceCapabilities.UrlDomain]));
+        Assert.Equal(before + 2, HubVersion);
+        var bundle = _hub.SnapshotSince(0)!.Settings;
+        Assert.Equal([DeviceCapabilities.UrlDomain], bundle.Devices.Single(d => d.Id == "laptop-yoav").Capabilities);
+        Assert.Null(bundle.Devices.Single(d => d.Id == "pc-parents").Capabilities);
+
+        // Restart the hub on the same data: the list is still there (it travels in the stored bundle, no schema change).
+        await _server.StopAsync(CancellationToken.None);
+        _hub.Dispose();
+        _hub = new FamilyService(Options.Create(new ServiceOptions
+        {
+            Role = "hub", DeviceId = "pc-parents", DataDirectory = Path.Combine(_dir, "hub"), ProfileDirectory = Path.Combine(_dir, "hub-profiles"),
+            HubBindAddress = "127.0.0.1", HubPort = _port, BootstrapBundlePath = Path.Combine(RepoRoot(), "tests", "simulation", "fixtures", "family-base.json"),
+        }), _clock, NullLogger<FamilyService>.Instance);
+        _hub.Start();
+        await StartServerAsync();
+        Assert.Equal([DeviceCapabilities.UrlDomain], StoredCapabilities("laptop-yoav"));
+    }
+
+    /// <summary>A parent's save (ReplaceSettings, as the admin app sends it) carries the device's list through unchanged, and a list with unknown names is cleaned.</summary>
+    [Fact]
+    public void A_settings_replacement_keeps_the_devices_capabilities()
+    {
+        _hub.IngestUpload("laptop-yoav", UploadWith([DeviceCapabilities.AppAllowlist]));
+        var bundle = _hub.SnapshotSince(0)!.Settings;
+        var edited = bundle with { Devices = [.. bundle.Devices.Select(d => d.Id == "laptop-yoav" ? d with { Capabilities = [DeviceCapabilities.AppAllowlist, "bogus"] } : d)] };
+        _hub.WithHub<int>((hub, now) =>
+        {
+            hub.ReplaceSettings(Mapping.BundleMapper.ToConfig(edited), now);
+            return hub.Version;
+        });
+        Assert.Equal([DeviceCapabilities.AppAllowlist], StoredCapabilities("laptop-yoav"));
     }
 
     private static string RepoRoot()

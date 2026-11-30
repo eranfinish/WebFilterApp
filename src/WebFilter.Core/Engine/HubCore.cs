@@ -224,6 +224,9 @@ public sealed class HubCore(FamilyConfig config)
         SettingsValidator.EnsureValid(config);
         var existing = Config.Rules.ToHashSet();
         foreach (var rule in config.Rules.Where(r => !existing.Contains(r))) RuleValidator.EnsureValid(rule);
+        // Only app rules that are new: rules an agent's request created long ago may hold any package text it sent.
+        var existingApps = Config.AppRules.ToHashSet();
+        foreach (var rule in config.AppRules.Where(r => !existingApps.Contains(r))) RuleValidator.EnsureValid(rule);
         Config = config;
         Changed(now, null, "replace_settings");
     }
@@ -281,6 +284,22 @@ public sealed class HubCore(FamilyConfig config)
         Config.Devices[index] = Config.Devices[index] with { Accounts = accounts };
         Changed(now, null, added.Count > 0 ? "new_accounts" : "accounts_updated");
         if (added.Count > 0) AccountsAdded?.Invoke(new NewAccounts(deviceId, added, first));
+    }
+
+    /// <summary>
+    /// Records what a device says it enforces (its upload's <c>Capabilities</c>). Null means the device did not say (a Windows
+    /// agent) and changes nothing. The version moves only when the list differs from the stored one: agents upload every
+    /// few seconds, and each version change is pushed to every device.
+    /// </summary>
+    public void ReportCapabilities(string deviceId, IReadOnlyList<string>? capabilities, DateTimeOffset now)
+    {
+        if (capabilities is null) return;
+        var index = Config.Devices.FindIndex(d => d.Id == deviceId);
+        if (index < 0) return;
+        var known = Config.Devices[index].Capabilities;
+        if (known is not null && known.SequenceEqual(capabilities, StringComparer.Ordinal)) return;
+        Config.Devices[index] = Config.Devices[index] with { Capabilities = capabilities };
+        Changed(now, null, "capabilities_updated");
     }
 
     public void AddRule(Rule rule, DateTimeOffset now)

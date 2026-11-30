@@ -35,6 +35,10 @@ public static class SettingsValidator
 
         if (Duplicate(config.Rules.Select(r => r.Id)) is { } rule) return $"Two rules have the id '{rule}'.";
         if (Duplicate(config.AppRules.Select(r => r.Id)) is { } app) return $"Two app rules have the id '{app}'.";
+        // The whole bundle is only checked loosely: a package value an agent's request brought in earlier may be any text
+        // without spaces. Strict package syntax is RuleValidator's, for rules a parent adds (HubCore.ReplaceSettings).
+        if (config.AppRules.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.Value) || (r.Match == AppMatchType.Package && r.Value.Any(char.IsWhiteSpace))) is { } badApp)
+            return $"App rule '{badApp.Id}' has a blank value or a package name with spaces.";
         if (config.Schedules.FirstOrDefault(s => s.StartMinute < 0 || s.EndMinute > 24 * 60 || s.StartMinute >= s.EndMinute) is { } window)
             return $"A schedule of '{window.MemberId}' does not start before it ends within one day.";
         if (config.DailyLimits.FirstOrDefault(l => l.Minutes is < 0 or > 24 * 60) is { } limit)

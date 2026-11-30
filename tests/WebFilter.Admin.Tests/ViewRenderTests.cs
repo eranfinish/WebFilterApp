@@ -184,6 +184,30 @@ public sealed class ViewRenderTests
         Assert.Empty(client.SentOf<ReplaceSettings>());
     });
 
+    /// <summary>ANDROID-PLAN §5: an Android tablet with a partial capability list and the open pairing panel (code, addresses, QR text).</summary>
+    [Fact]
+    public Task The_devices_page_renders_an_android_tablet_and_the_pairing_panel_without_binding_errors() => UiThread.RunAsync(async () =>
+    {
+        var client = new FakeAdminClient();
+        client.Devices.AddRange(TestData.Devices());
+        client.Devices.Add(new DeviceInfo("tablet-kids", "Kids tablet", "android", TestData.Now.AddDays(-2), TestData.Now.AddSeconds(-20), Revoked: false));
+        client.Settings = client.Settings with
+        {
+            Devices = [.. client.Settings.Devices, new Contracts.Hub.DeviceDto("tablet-kids", "android", "agent", [], [Contracts.Hub.DeviceCapabilities.UrlDomain, Contracts.Hub.DeviceCapabilities.ScreenTime])],
+        };
+        await using var shown = await ShownAsync(client);
+        shown.Main.SelectedPage = shown.Main.Devices;
+        await shown.Main.CurrentLoad;
+        var tablet = shown.Main.Devices.Active.Single(d => d.Id == "tablet-kids");
+        Assert.Equal("Android", tablet.OsText);
+        Assert.NotNull(tablet.NotEnforcedText);
+        await shown.RenderAsync("Devices-android-tablet");
+
+        await shown.Main.Devices.StartPairingCommand.ExecuteAsync(null);
+        Assert.NotNull(shown.Main.Devices.Pairing!.QrText);
+        await shown.RenderAsync("Devices-android-pairing");
+    });
+
     [Fact]
     public Task Pages_render_on_an_agent_computer_without_binding_errors() => UiThread.RunAsync(async () =>
     {

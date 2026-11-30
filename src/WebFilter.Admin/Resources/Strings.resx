@@ -1059,7 +1059,7 @@
     <value>תוכנה (נתיב)</value>
   </data>
   <data name="AppMatch_package" xml:space="preserve">
-    <value>אפליקציה מהחנות</value>
+    <value>אפליקציה (שם חבילה)</value>
   </data>
   <data name="CategoryChoice_default" xml:space="preserve">
     <value>לפי אופן הסינון</value>
@@ -1143,7 +1143,7 @@
     <value>הנתיב צריך להסתיים בקובץ התוכנה (‎.exe‎).</value>
   </data>
   <data name="Validation_AppPackageForm" xml:space="preserve">
-    <value>כתבו את שם החבילה של האפליקציה, למשל Microsoft.MinecraftUWP_8wekyb3d8bbwe.</value>
+    <value>כתבו את שם החבילה של האפליקציה: ב-Windows למשל Microsoft.MinecraftUWP_8wekyb3d8bbwe, באנדרואיד באותיות קטנות למשל com.mojang.minecraftpe.</value>
   </data>
   <data name="Validation_ChannelId" xml:space="preserve">
     <value>זה לא מזהה ערוץ. מזהה ערוץ מתחיל ב-UC ואחריו 22 תווים.</value>
@@ -1777,5 +1777,65 @@
   </data>
   <data name="AutoBackup_Error_Write" xml:space="preserve">
     <value>לא הצלחנו לשמור בתיקייה הזו: {0}</value>
+  </data>
+  <data name="Capability_urlDomain" xml:space="preserve">
+    <value>חסימה לפי דומיין</value>
+  </data>
+  <data name="Capability_urlPath" xml:space="preserve">
+    <value>חסימה לפי נתיב באתר</value>
+  </data>
+  <data name="Capability_urlRegex" xml:space="preserve">
+    <value>כללים מתקדמים (ביטוי רגולרי)</value>
+  </data>
+  <data name="Capability_youtubeRestricted" xml:space="preserve">
+    <value>YouTube במצב מוגבל</value>
+  </data>
+  <data name="Capability_youtubeChannels" xml:space="preserve">
+    <value>אישור ערוצי YouTube</value>
+  </data>
+  <data name="Capability_youtubeChannelSearch" xml:space="preserve">
+    <value>חיפוש ערוצים ב-YouTube</value>
+  </data>
+  <data name="Capability_imageSearch" xml:space="preserve">
+    <value>חסימת חיפוש תמונות</value>
+  </data>
+  <data name="Capability_aiMode" xml:space="preserve">
+    <value>חסימת מצב AI של גוגל</value>
+  </data>
+  <data name="Capability_jumpGuard" xml:space="preserve">
+    <value>הגנה מקפיצה בין אתרים</value>
+  </data>
+  <data name="Capability_ads" xml:space="preserve">
+    <value>חסימת פרסומות</value>
+  </data>
+  <data name="Capability_searchLog" xml:space="preserve">
+    <value>תיעוד חיפושים</value>
+  </data>
+  <data name="Capability_appAllowlist" xml:space="preserve">
+    <value>אפליקציות מאושרות</value>
+  </data>
+  <data name="Capability_appNetwork" xml:space="preserve">
+    <value>חסימת רשת לאפליקציות</value>
+  </data>
+  <data name="Capability_screenTime" xml:space="preserve">
+    <value>זמן מסך</value>
+  </data>
+  <data name="Capability_browsingTime" xml:space="preserve">
+    <value>זמן גלישה</value>
+  </data>
+  <data name="Devices_Enforced" xml:space="preserve">
+    <value>מה נאכף במכשיר הזה</value>
+  </data>
+  <data name="Devices_NotEnforced" xml:space="preserve">
+    <value>לא נאכף</value>
+  </data>
+  <data name="Devices_EnforcedAll" xml:space="preserve">
+    <value>הכול, כמו במחשב Windows</value>
+  </data>
+  <data name="Devices_EnforcedNothing" xml:space="preserve">
+    <value>שום דבר</value>
+  </data>
+  <data name="AdminChange_capabilities_updated" xml:space="preserve">
+    <value>מכשיר דיווח מה הוא אוכף</value>
   </data>
 </root>
