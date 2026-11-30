@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.util.Log
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -123,6 +125,31 @@ class ParentScreenUiTest {
     }
 }
 
+class ParentScreenActionsTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun buttonsCallBackWithTheRightArguments() {
+        val entries = com.webfilter.agent.model.UserClassifier.entries(
+            listOf(
+                com.webfilter.agent.model.UserFacts(0, 0, true, false, null, true),
+                com.webfilter.agent.model.UserFacts(10, 7, false, true, "דנה", true),
+            ),
+        )
+        val created = mutableListOf<String>(); val started = mutableListOf<Int>(); val switched = mutableListOf<Int>()
+        rule.setContent {
+            AgentApp(ParentUiState(Screen.PARENT, entries), { created += it }, { started += it }, { switched += it }, {})
+        }
+        rule.onNodeWithText("שם הילד").performTextInput("נועם")
+        rule.onNodeWithText("יצירת משתמש", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("הפעלה").performClick()
+        rule.onNodeWithText("מעבר למשתמש").performClick()
+        rule.onNodeWithText("דנה").assertIsDisplayed()
+        assertEquals(listOf("נועם"), created)
+        assertEquals(listOf(10), started)
+        assertEquals(listOf(10), switched)
+    }
+}
+
 /** Runs INSIDE the child user (`am instrument --user N`). Skipped in user 0. */
 class ChildUserTest {
     private val c = ctx()
@@ -157,6 +184,9 @@ class ChildUserTest {
         assumeTrue(inChild)
         val user = Process.myUid() / 100000
         assertTrue(d.isUninstallBlocked(adminComponent(c), c.packageName))
+        val chromeHere = shell("pm list packages --user $user ${PolicyApplier.CHROME}").contains(PolicyApplier.CHROME)
+        Log.i("WFTest", "chrome installed in child: $chromeHere")
+        if (chromeHere) assertTrue("Chrome uninstall must be blocked", d.isUninstallBlocked(adminComponent(c), PolicyApplier.CHROME))
         // 1. With every restriction in place.
         val out1 = shell("pm uninstall --user $user ${c.packageName}")
         Log.i("WFTest", "uninstall (restrictions on): $out1")

@@ -24,4 +24,7 @@
     <string name="msg_switched">עוברים למשתמש</string>
     <string name="msg_failed">הפעולה נכשלה</string>
     <string name="msg_bad_name">יש להזין שם תקין (עד 40 תווים)</string>
+    <string name="policy_applied">הוחל: %1$s</string>
+    <string name="policy_failed">נכשל: %1$s</string>
+    <string name="policy_missing">חסר בגרסת אנדרואיד זו: %1$s</string>
 </resources>

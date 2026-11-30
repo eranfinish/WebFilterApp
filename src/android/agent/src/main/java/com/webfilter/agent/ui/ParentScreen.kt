@@ -39,7 +39,6 @@ data class ParentUiState(
     val currentUserId: Int = 0,
     /** Resource id of a message to show (success or error), or null. */
     val messageRes: Int? = null,
-    val messageDetail: String? = null,
 )
 
 /** The whole UI is Hebrew and forced right-to-left, whatever the device locale is. */
@@ -87,7 +86,7 @@ fun ParentScreen(
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.parent_title), style = MaterialTheme.typography.headlineMedium) }
         state.messageRes?.let { res ->
-            item { Text(stringResource(res) + (state.messageDetail?.let { ": $it" } ?: "")) }
+            item { Text(stringResource(res)) }
         }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -108,7 +107,7 @@ fun ParentScreen(
         }
         item { OutlinedButton(onClick = onRefresh) { Text(stringResource(R.string.refresh)) } }
         item { Text(stringResource(R.string.policy_title), style = MaterialTheme.typography.titleMedium) }
-        items(state.policyLines) { Text(it, style = MaterialTheme.typography.bodySmall) }
+        items(state.policyLines) { PolicyLine(it) }
     }
 }
 
@@ -135,4 +134,16 @@ private fun UserRow(u: UserEntry, isCurrent: Boolean, onStart: (Int) -> Unit, on
             }
         }
     }
+}
+
+/** Policy lines are stored as "applied: x", "failed: x: reason", "missing: x" (see PolicyReport); shown in Hebrew. */
+@Composable
+private fun PolicyLine(line: String) {
+    val (res, rest) = when {
+        line.startsWith("applied: ") -> R.string.policy_applied to line.removePrefix("applied: ")
+        line.startsWith("failed: ") -> R.string.policy_failed to line.removePrefix("failed: ").substringBefore(": ")
+        line.startsWith("missing: ") -> R.string.policy_missing to line.removePrefix("missing: ")
+        else -> null to line
+    }
+    Text(if (res == null) rest else stringResource(res, rest), style = MaterialTheme.typography.bodySmall)
 }

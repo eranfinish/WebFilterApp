@@ -8,9 +8,10 @@ set -u
 SERIAL="${1:-emulator-5590}"
 NAME="${2:-wf-a3-test-child}"
 ADB="${ADB:-C:/Users/Eran Finish/AppData/Local/Android/Sdk/platform-tools/adb.exe}"
-APK_DIR="$(dirname "$0")/../build/outputs/apk"
-APP='C:\Projests\WebFilterApp\WebFilterApp\.claude\worktrees\agent-add73cae4d101ce03\src\android\agent\build\outputs\apk\debug\agent-debug.apk'
-TEST='C:\Projests\WebFilterApp\WebFilterApp\.claude\worktrees\agent-add73cae4d101ce03\src\android\agent\build\outputs\apk\androidTest\debug\agent-debug-androidTest.apk'
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$(cygpath -w "$HERE/../build/outputs/apk")"
+APP="$OUT\debug\agent-debug.apk"
+TEST="$OUT\androidTest\debug\agent-debug-androidTest.apk"
 PKG=com.webfilter.agent
 RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
 a() { MSYS_NO_PATHCONV=1 "$ADB" -s "$SERIAL" "$@"; }
@@ -22,7 +23,7 @@ a shell dpm set-device-owner $PKG/.admin.AgentAdminReceiver
 
 a shell am switch-user 0; sleep 5
 echo "== stage 1: user 0 (device owner)"
-a shell am instrument -w -e childName "$NAME" -e class com.webfilter.agent.ParentUserTest,com.webfilter.agent.ParentScreenUiTest $RUNNER
+a shell am instrument -w -e childName "$NAME" -e class com.webfilter.agent.ParentUserTest,com.webfilter.agent.ParentScreenUiTest,com.webfilter.agent.ParentScreenActionsTest $RUNNER
 
 CHILD_ID=$(a shell pm list users | tr -d '\r' | grep ":$NAME:" | sed -E 's/.*UserInfo\{([0-9]+):.*/\1/')
 echo "child user id: $CHILD_ID"

@@ -1,6 +1,9 @@
 package com.webfilter.agent.ui
 
 import android.os.Bundle
+import android.util.Log
+import com.webfilter.agent.admin.TAG
+import java.util.concurrent.Executors
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -19,6 +22,7 @@ import com.webfilter.agent.policy.ChildName
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(ParentUiState(Screen.NOT_DEVICE_OWNER))
+    private val worker = Executors.newSingleThreadExecutor()
     private val reporter = InMemoryAccountReporter() // replaced by the hub-backed reporter in A2
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,16 +39,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun act(msg: Int, detail: String? = null) {
+    private fun act(msg: Int) {
         refresh()
-        state = state.copy(messageRes = msg, messageDetail = detail)
+        state = state.copy(messageRes = msg)
     }
 
     private fun createChild(name: String) {
         if (ChildName.validate(name) !is ChildName.Result.Valid) return act(R.string.msg_bad_name)
-        when (val r = ChildUserManager(this).create(name)) {
-            is CreateResult.Created -> act(R.string.msg_created)
-            is CreateResult.Failed -> act(R.string.msg_failed, r.reason)
+        // createAndManageUser can take seconds: keep it off the main thread.
+        worker.execute {
+            val r = ChildUserManager(this).create(name)
+            runOnUiThread {
+                when (r) {
+                    is CreateResult.Created -> act(R.string.msg_created)
+                    is CreateResult.Failed -> {
+                        Log.w(TAG, "create failed: ${r.reason}")
+                        act(R.string.msg_failed)
+                    }
+                }
+            }
         }
     }
 
@@ -57,7 +70,11 @@ class MainActivity : ComponentActivity() {
                 reporter.report(AccountModel.reports(users))
                 ParentUiState(Screen.PARENT, users, AgentPrefs(this).lastReport(), currentUserId = 0)
             }
-            d.isProfileOwnerApp(packageName) -> ParentUiState(Screen.CHILD_MANAGED)
+            d.isProfileOwnerApp(packageName) -> {
+                // Self-heal: if the first pass (onEnabled / boot) was lost under memory pressure, opening the app repeats it.
+                PolicyApplier.applyForCurrentUser(this)
+                ParentUiState(Screen.CHILD_MANAGED)
+            }
             else -> ParentUiState(Screen.NOT_DEVICE_OWNER)
         }
     }
