@@ -1,0 +1,1 @@
+config dot853=relay addDns=true dohNames=false dohIp=false sni=true http=true noName=allow block=[wikipedia.org, crypto.cloudflare.com] dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=954498

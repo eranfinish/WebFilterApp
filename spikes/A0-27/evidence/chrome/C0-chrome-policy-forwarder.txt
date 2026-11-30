@@ -1,0 +1,5 @@
+--------- beginning of main
+11-30 16:21:49.718  3290  3533 I A026    : A026 syn 216.239.38.120:443 srcPort=37700
+11-30 16:21:49.731  3290  3533 I A026    : A027 tls name=www.google.com why=sni bytes=1756 segs=2 layer=on verdict=allow dst=216.239.38.120:443 168296450:37700>-655415688:443
+11-30 16:22:01.907  4668  4668 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-30 16:22:02.409  3290  3290 I A026    : STATS pid=3290 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=17 http_fin-before-name=1 http_host=3 sni_rst=42 tcp853_relayed=17 tcp_client_rst=16 tcp_closed=145 tcp_connect_ok=148 tcp_in_bytes_accepted=918 tcp_no_conn_rst=2 tcp_out_bytes_sent=1958 tcp_rst_sent=45 tcp_syn=148 tcp_upstream_read_err=1 tls_multi_segment=111 tls_sni=123 udp443_rejected=100 udp_in=2 udp_out=2 v6_rejected=230 relayed853[flows=17 up=23361 down=65071]

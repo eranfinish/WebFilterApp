@@ -1,0 +1,10 @@
+--------- beginning of main
+11-29 21:32:36.727  7086  9381 I A026P   : op=http uid=1010236 -> FAIL ConnectException: Failed to connect to en.wikipedia.org/[2a02:ec80:300:ed1a::1]:443
+11-29 21:32:38.318  7086  9406 I A026P   : op=http uid=1010236 -> FAIL ConnectException: Failed to connect to en.m.wikipedia.org/[2a02:ec80:300:ed1a::1]:443
+11-29 21:32:39.920  7086  9425 I A026P   : op=http uid=1010236 -> OK code=200 bytes=577
+11-29 21:32:41.278  7086  9444 I A026P   : op=http uid=1010236 -> FAIL SocketException: Connection reset
+11-29 21:32:43.029  7086  9462 I A026P   : op=http uid=1010236 -> OK code=200 bytes=577
+11-29 21:32:44.580  7086  9485 I A026P   : op=doh_sni uid=1010236 -> OK ip=1.1.1.1 sni=1.1.1.1 status="HTTP/1.1 200 OK" answerInBody=true ms=46 body={"Status":0,"TC":false,"RD":true,"RA":true,"AD":true,"CD":false,"Question":[{"name":"example.org","type":1}],"Answer":[{"name":"example.org","type":1,"TTL":132,"data":"172.66.157.237"},{"name":"example.org","type":1,"TTL":132,"data":"104.20.26.136"}]}
+11-29 21:32:49.021  7086  9501 I A026P   : op=udp_dns uid=1010236 -> NO REPLY from 1.1.1.1 within 3 s
+11-29 21:32:50.093  7086  9520 I A026P   : op=resolve uid=1010236 -> OK name=malware.testcategory.com ms=46 addrs=0.0.0.0,::
+11-29 21:32:51.608  7086  9539 I A026P   : op=resolve uid=1010236 -> OK name=en.wikipedia.org ms=1 addrs=185.15.59.224,2a02:ec80:300:ed1a::1

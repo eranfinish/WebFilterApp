@@ -1,0 +1,3 @@
+--------- beginning of main
+11-29 21:33:09.120  5229 10061 I A026P   : op=http uid=10236 -> OK code=200 bytes=241859
+11-29 21:33:09.841  5229 10083 I A026P   : op=resolve uid=10236 -> OK name=malware.testcategory.com ms=21 addrs=0.0.0.0,::

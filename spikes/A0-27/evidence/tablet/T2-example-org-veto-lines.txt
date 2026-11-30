@@ -1,0 +1,4 @@
+A027 tls name=example.org why=sni bytes=517 segs=1 layer=on verdict=allow dst=172.66.157.237:443 168296450:52938>-1404920339:443
+A027 tls name=example.org why=sni bytes=517 segs=1 layer=on verdict=allow dst=172.66.157.237:443 168296450:52940>-1404920339:443
+A027 tls name=www.googleapis.com why=sni bytes=1832 segs=2 layer=on verdict=allow dst=172.217.118.4:443 168296450:47758>-139503462
+A027 tls name=www.googleapis.com why=sni bytes=1800 segs=2 layer=on verdict=allow dst=172.217.118.4:443 168296450:47756>-139503462

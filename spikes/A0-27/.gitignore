@@ -1,0 +1,11 @@
+# Build output and local tooling only. Evidence is kept.
+build/
+app/build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+kotlin/build-manual/
+# Working files: full logcat copies and build/run logs (the report uses evidence/)
+scratch/

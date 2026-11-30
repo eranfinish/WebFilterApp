@@ -1,0 +1,35 @@
+--------- beginning of main
+11-30 16:20:37.300  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51862
+11-30 16:20:37.313  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1822 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51862>-1190183968:443
+11-30 16:20:37.316  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51878
+11-30 16:20:37.331  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1726 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51878>-1190183968:443
+11-30 16:20:37.365  3290  3533 I A026    : A026 syn 74.125.132.94:443 srcPort=47906
+11-30 16:20:37.370  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51894
+11-30 16:20:37.380  3290  3533 I A026    : A026 syn 216.239.38.120:443 srcPort=40046
+11-30 16:20:37.383  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51900
+11-30 16:20:37.394  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1790 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51894>-1190183968:443
+11-30 16:20:37.398  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51912
+11-30 16:20:37.398  3290  3533 I A026    : A027 tls name=beacons.gcp.gvt2.com why=sni bytes=1794 segs=2 layer=on verdict=allow dst=74.125.132.94:443 168296450:47906>1249739870:443
+11-30 16:20:37.423  3290  3533 I A026    : A027 tls name=www.google.com why=sni bytes=1820 segs=2 layer=on verdict=allow dst=216.239.38.120:443 168296450:40046>-655415688:443
+11-30 16:20:37.423  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1758 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51912>-1190183968:443
+11-30 16:20:37.427  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1790 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51900>-1190183968:443
+11-30 16:20:37.430  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=51926
+11-30 16:20:37.449  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1726 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:51926>-1190183968:443
+11-30 16:20:38.399  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39080
+11-30 16:20:38.417  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1790 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39080>-1190183968:443
+11-30 16:20:38.422  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39084
+11-30 16:20:38.426  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39094
+11-30 16:20:38.438  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1822 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39084>-1190183968:443
+11-30 16:20:38.446  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1758 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39094>-1190183968:443
+11-30 16:20:38.456  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39100
+11-30 16:20:38.568  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1726 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39100>-1190183968:443
+11-30 16:20:43.476  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39102
+11-30 16:20:43.489  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39108
+11-30 16:20:43.495  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1726 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39102>-1190183968:443
+11-30 16:20:43.499  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39120
+11-30 16:20:43.503  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1758 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39108>-1190183968:443
+11-30 16:20:43.515  3290  3533 I A026    : A026 syn 185.15.59.224:443 srcPort=39124
+11-30 16:20:43.516  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1822 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39120>-1190183968:443
+11-30 16:20:43.562  3290  3533 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=1726 segs=2 layer=on verdict=block dst=185.15.59.224:443 168296450:39124>-1190183968:443
+11-30 16:20:49.470  4668  4668 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-30 16:20:49.971  3290  3290 I A026    : STATS pid=3290 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=14 http_fin-before-name=1 http_host=3 sni_rst=30 tcp853_relayed=14 tcp_client_rst=14 tcp_closed=110 tcp_connect_ok=124 tcp_in_bytes_accepted=846 tcp_out_bytes_sent=1900 tcp_rst_sent=31 tcp_syn=124 tcp_upstream_read_err=1 tls_multi_segment=91 tls_sni=102 udp443_rejected=100 udp_in=2 udp_out=2 v6_rejected=194 relayed853[flows=14 up=20634 down=60184]

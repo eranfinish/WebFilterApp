@@ -1,0 +1,7 @@
+11-29 21:32:36.720  6680  8895 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=580 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:54410>-1190183968:443
+11-29 21:32:38.315  6680  8895 I A026    : A027 tls name=en.m.wikipedia.org why=sni bytes=582 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:54414>-1190183968:443
+11-29 21:32:39.770  6680  8895 I A026    : A027 tls name=example.org why=sni bytes=517 segs=1 layer=on verdict=allow dst=172.66.157.237:443 168296450:49164>-1404920339:443
+11-29 21:32:41.277  6680  8895 I A026    : A027 http name=en.wikipedia.org why=host bytes=184 segs=1 layer=on verdict=block dst=185.15.59.224:80 168296450:43400>-1190183968:80
+11-29 21:32:42.997  6680  8895 I A026    : A027 http name=example.org why=host bytes=179 segs=1 layer=on verdict=allow dst=172.66.157.237:80 168296450:53096>-1404920339:80
+11-29 21:32:44.558  6680  8895 I A026    : A027 tls name=none why=no-sni bytes=233 segs=1 layer=on verdict=allow dst=1.1.1.1:443 168296450:42636>16843009:443
+11-29 21:32:56.544  6680  6680 I A026    : STATS pid=6680 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=5 http_host=2 http_rst=1 sni_rst=2 tcp853_relayed=5 tcp_closed=8 tcp_connect_ok=12 tcp_in_bytes_accepted=40 tcp_out_bytes_sent=37 tcp_rst_sent=3 tcp_syn=12 tls_no-sni=1 tls_sni=4 udp443_rejected=1 udp_in=2 udp_out=2 v6_rejected=12 relayed853[flows=5 up=4981 down=21502]

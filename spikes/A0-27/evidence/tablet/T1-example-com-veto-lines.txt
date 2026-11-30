@@ -1,0 +1,6 @@
+A027 tls name=connectivitycheck.gstatic.com why=sni bytes=517 segs=1 layer=on verdict=allow dst=142.251.150.120:443 168296450:3926
+A027 tls name=play-fe.googleapis.com why=sni bytes=1772 segs=2 layer=on verdict=allow dst=142.251.154.7:443 168296450:34280>-18961
+A027 tls name=growth-pa.googleapis.com why=sni bytes=182 segs=1 layer=on verdict=allow dst=172.217.112.4:443 168296450:55580>-1395
+A027 tls name=www.google.com why=sni bytes=517 segs=1 layer=on verdict=allow dst=216.239.38.120:443 168296450:36280>-655415688:443
+A027 tls name=www.google.com why=sni bytes=1492 segs=2 layer=on verdict=allow dst=216.239.38.120:443 168296450:36282>-655415688:44
+A027 tls name=android.googleapis.com why=sni bytes=1486 segs=2 layer=on verdict=allow dst=172.217.112.4:443 168296450:55598>-13950

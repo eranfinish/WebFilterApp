@@ -1,0 +1,19 @@
+--------- beginning of main
+11-29 21:32:17.890  6680  6680 I A026    : onCreate pid=6680 uptimeMs=198894 wall=1795987937890
+11-29 21:32:17.890  6680  6680 I A026    : onStartCommand startId=1 flags=0 running=false wall=1795987937890
+11-29 21:32:17.893  6680  6680 I A026    : config dot853=relay addDns=true dohNames=false dohIp=false sni=true http=true noName=allow block=[wikipedia.org, veto-test.example] dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=198897
+11-29 21:32:17.906  5984  5984 I A026    : op=lockdown_on user=UserHandle{10} -> set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true
+11-29 21:32:17.907  6680  6680 I A026    : establish ok pid=6680 uptimeMs=198911 wall=1795987937907 addDns=true
+11-29 21:32:18.026  6680  8895 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-29 21:32:18.038  6680  8895 I A026    : upstream dns resolved /10.0.2.3 uptimeMs=199042
+11-29 21:32:18.083  6680  8895 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-29 21:32:18.113  6680  8895 I A026    : A026 syn 1.0.0.3:853 srcPort=54144
+11-29 21:32:18.114  6680  8895 I A026    : A026 syn 1.1.1.3:853 srcPort=52008
+11-29 21:32:18.134  6680  8895 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.1.1.3:853 168296450:52008>16843011:853
+11-29 21:32:18.135  6680  8895 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:54144>16777219:853
+11-29 21:32:18.206  5984  5984 I A026    : op=start user=UserHandle{10} -> startService requested wall=1795987938206
+11-29 21:32:18.206  6680  6680 I A026    : onStartCommand startId=2 flags=0 running=true wall=1795987938206
+11-29 21:32:18.258  6680  8895 I A026    : A026 dot flow-close 168296450:54144>16777219:853 up=683 down=3791
+11-29 21:32:18.258  6680  8895 I A026    : A026 dot flow-close 168296450:52008>16843011:853 up=683 down=3790
+11-29 21:32:18.317  6680  8895 I A026    : A026 syn 1.0.0.3:853 srcPort=54150
+11-29 21:32:18.349  6680  8895 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:54150>16777219:853

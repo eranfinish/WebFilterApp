@@ -1,0 +1,3 @@
+data="cfg written dot853=relay addDns=true sni=true http=true noName=block block=wikipedia.org "
+data="chrome_set DnsOverHttpsMode=off URLBlocklist=[example.com]"
+config dot853=relay addDns=true dohNames=false dohIp=false sni=true http=true noName=block block=[wikipedia.org] dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=830515

@@ -1,0 +1,8 @@
+data="enableSystemApp(com.android.chrome) done; installed in this user=false"
+data="chrome_set DnsOverHttpsMode=off URLBlocklist=[example.com]"
+data="cfg written dot853=relay addDns=true sni=true http=true noName=allow block=wikipedia.org,crypto.cloudflare.com "
+data="always-on cleared; readback pkg=null"
+data="STOP_SELF broadcast sent"
+data="set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true"
+data="startService requested wall=1795988101183"
+data="user=UserHandle{10} owner=false profileOwner=true alwaysOnPkg=com.webfilter.spike.a026 lockdown=true privateDnsMode=n/a(SecurityException) pid=11509"

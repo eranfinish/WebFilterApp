@@ -1,0 +1,23 @@
+== compile app main
+app\src\main\java\com\webfilter\spike\a026\vpn\TunVpnService.kt:148:22: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+        for (n in cm.allNetworks) {
+                     ^^^^^^^^^^^
+== compile app unit tests
+== run unit tests
+JUnit version 4.13.2
+..................................................
+Time: 0.856
+
+OK (50 tests)
+
+== compile probe
+probe\src\main\java\com\webfilter\spike\a026\probe\ProbeReceiver.kt:343:19: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+        return cm.allNetworks.joinToString(" | ") { n ->
+                  ^^^^^^^^^^^
+probe\src\main\java\com\webfilter\spike\a026\probe\ProbeReceiver.kt:349:84: warning: 'val allNetworks: (Array<Network!>..Array<out Network!>)' is deprecated. Deprecated in Java.
+    private fun pickNets(cm: ConnectivityManager, sel: String): List<Network> = cm.allNetworks.filter { n ->
+                                                                                   ^^^^^^^^^^^
+== dex + package app
+built /c/Projests/WebFilterApp/WebFilterApp/spikes/A0-27/kotlin/build-manual/a027-dpc.apk
+== dex + package probe
+built /c/Projests/WebFilterApp/WebFilterApp/spikes/A0-27/kotlin/build-manual/a027-probe.apk

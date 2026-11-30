@@ -1,0 +1,11 @@
+--------- beginning of main
+11-29 21:31:18.064  7086  7086 I A026P   : WEBVIEW finished url=https://example.org/
+11-29 21:31:20.361  7086  7369 I A026P   : op=http uid=1010236 -> OK code=200 bytes=242196
+11-29 21:31:23.627  7086  7613 I A026P   : op=http uid=1010236 -> OK code=200 bytes=242170
+11-29 21:31:24.731  7086  7722 I A026P   : op=http uid=1010236 -> OK code=200 bytes=577
+11-29 21:31:26.881  7086  7797 I A026P   : op=http uid=1010236 -> OK code=301 bytes=0
+11-29 21:31:28.852  7086  7837 I A026P   : op=http uid=1010236 -> OK code=200 bytes=577
+11-29 21:31:31.589  7086  7879 I A026P   : op=doh_sni uid=1010236 -> OK ip=1.1.1.1 sni=1.1.1.1 status="HTTP/1.1 200 OK" answerInBody=true ms=619 body={"Status":0,"TC":false,"RD":true,"RA":true,"AD":true,"CD":false,"Question":[{"name":"example.org","type":1}],"Answer":[{"name":"example.org","type":1,"TTL":206,"data":"104.20.26.136"},{"name":"example.org","type":1,"TTL":206,"data":"172.66.157.237"}]}
+11-29 21:31:36.053  7086  7943 I A026P   : op=udp_dns uid=1010236 -> NO REPLY from 1.1.1.1 within 3 s
+11-29 21:31:36.625  7086  8065 I A026P   : op=resolve uid=1010236 -> FAIL name=malware.testcategory.com ms=3 UnknownHostException: Unable to resolve host "malware.testcategory.com": No address associated with hostname
+11-29 21:31:38.565  7086  8088 I A026P   : op=resolve uid=1010236 -> OK name=en.wikipedia.org ms=4 addrs=185.15.59.224,2a02:ec80:300:ed1a::1

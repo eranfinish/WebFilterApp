@@ -1,0 +1,14 @@
+A027 tls name=www.google.com why=sni bytes=517 segs=1 layer=on verdict=allow dst=216.239.38.120:443 168296450:36436>-655415688:443
+A027 tls name=www.google.com why=sni bytes=517 segs=1 layer=on verdict=allow dst=216.239.38.120:443 168296450:36438>-655415688:443
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50742>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50744>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50746>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50748>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50750>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50752>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50754>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50756>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50762>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50764>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50768>-1190183968:4
+A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=on verdict=block dst=185.15.59.224:443 168296450:50766>-1190183968:4

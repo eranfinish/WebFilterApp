@@ -1,0 +1,5 @@
+11-30 16:18:41.661  3290  3533 I A026    : A027 tls name=example.com why=sni bytes=1721 segs=2 layer=on verdict=allow dst=104.20.23.154:443 168296450:33250>1746147226:443
+11-30 16:18:41.750  3290  3533 I A026    : A027 tls name=example.com why=sni bytes=1785 segs=2 layer=on verdict=allow dst=104.20.23.154:443 168296450:33264>1746147226:443
+11-30 16:18:41.856  3290  3533 I A026    : A027 tls name=www.google.com why=sni bytes=1788 segs=2 layer=on verdict=allow dst=216.239.38.120:443 168296450:57618>-655415688:443
+11-30 16:18:53.772  4668  4668 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-30 16:18:54.274  3290  3290 I A026    : STATS pid=3290 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=10 http_fin-before-name=1 http_host=3 sni_rst=4 tcp853_relayed=10 tcp_client_rst=12 tcp_closed=67 tcp_connect_ok=82 tcp_in_bytes_accepted=722 tcp_out_bytes_sent=1822 tcp_rst_sent=5 tcp_syn=82 tcp_upstream_read_err=1 tls_multi_segment=53 tls_sni=64 udp443_rejected=94 udp_in=2 udp_out=2 v6_rejected=149 relayed853[flows=10 up=16542 down=52280]

@@ -1,0 +1,52 @@
+--------- beginning of main
+11-29 21:31:17.307  6680  6729 I A026    : A026 syn 1.0.0.3:853 srcPort=40234
+11-29 21:31:17.391  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:40234>16777219:853
+11-29 21:31:17.606  6680  6729 I A026    : A026 syn 104.20.26.136:443 srcPort=60080
+11-29 21:31:17.629  6680  6729 I A026    : A027 tls name=example.org why=sni bytes=1817 segs=2 layer=off verdict=allow dst=104.20.26.136:443 168296450:60080>1746147976:443
+11-29 21:31:17.762  6680  6729 I A026    : A026 syn 142.251.150.120:443 srcPort=44800
+11-29 21:31:17.813  6680  6729 I A026    : A027 tls name=connectivitycheck.gstatic.com why=sni bytes=582 segs=1 layer=off verdict=allow dst=142.251.150.120:443 168296450:44800>-1896114568:443
+11-29 21:31:18.318  6680  6729 I A026    : A026 syn 142.251.156.7:443 srcPort=33828
+11-29 21:31:18.356  6680  6729 I A026    : A027 tls name=play-fe.googleapis.com why=sni bytes=2226 segs=2 layer=off verdict=allow dst=142.251.156.7:443 168296450:33828>-1896113145:443
+11-29 21:31:18.717  6680  6729 I A026    : A026 syn 185.15.59.224:443 srcPort=34156
+11-29 21:31:18.810  6680  6729 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=517 segs=1 layer=off verdict=allow dst=185.15.59.224:443 168296450:34156>-1190183968:443
+11-29 21:31:18.811  6680  6729 I A026    : A026 syn 142.251.150.120:443 srcPort=44804
+11-29 21:31:18.838  6680  6729 I A026    : A027 tls name=connectivitycheck.gstatic.com why=sni bytes=582 segs=1 layer=off verdict=allow dst=142.251.150.120:443 168296450:44804>-1896114568:443
+11-29 21:31:20.742  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=39714
+11-29 21:31:20.786  6680  6729 I A026    : A027 tls name=clients3.google.com why=sni bytes=517 segs=1 layer=off verdict=allow dst=142.250.75.110:443 168296450:39714>-1896199314:443
+11-29 21:31:21.278  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=39718
+11-29 21:31:21.388  6680  6729 I A026    : A027 tls name=clients3.google.com why=sni bytes=572 segs=1 layer=off verdict=allow dst=142.250.75.110:443 168296450:39718>-1896199314:443
+11-29 21:31:21.785  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=39734
+11-29 21:31:21.883  6680  6729 I A026    : A027 tls name=clients3.google.com why=sni bytes=572 segs=1 layer=off verdict=allow dst=142.250.75.110:443 168296450:39734>-1896199314:443
+11-29 21:31:22.277  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=39742
+11-29 21:31:22.332  6680  6729 I A026    : A027 tls name=clients3.google.com why=sni bytes=572 segs=1 layer=off verdict=allow dst=142.250.75.110:443 168296450:39742>-1896199314:443
+11-29 21:31:22.563  6680  6729 I A026    : A026 syn 185.15.59.224:443 srcPort=48596
+11-29 21:31:22.618  6680  6729 I A026    : A027 tls name=en.m.wikipedia.org why=sni bytes=517 segs=1 layer=off verdict=allow dst=185.15.59.224:443 168296450:48596>-1190183968:443
+11-29 21:31:23.044  6680  6729 I A026    : A026 syn 185.15.59.224:443 srcPort=48604
+11-29 21:31:23.098  6680  6729 I A026    : A027 tls name=en.wikipedia.org why=sni bytes=580 segs=1 layer=off verdict=allow dst=185.15.59.224:443 168296450:48604>-1190183968:443
+11-29 21:31:23.503  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=39744
+11-29 21:31:23.533  6680  6729 I A026    : A027 tls name=clients3.google.com why=sni bytes=572 segs=1 layer=off verdict=allow dst=142.250.75.110:443 168296450:39744>-1896199314:443
+11-29 21:31:24.538  6680  6729 I A026    : A026 syn 104.20.26.136:443 srcPort=44570
+11-29 21:31:24.583  6680  6729 I A026    : A027 tls name=example.org why=sni bytes=517 segs=1 layer=off verdict=allow dst=104.20.26.136:443 168296450:44570>1746147976:443
+11-29 21:31:26.090  6680  6729 I A026    : A026 syn 172.217.114.4:443 srcPort=38790
+11-29 21:31:26.133  6680  6729 I A026    : A027 tls name=www.googleapis.com why=sni bytes=1832 segs=2 layer=off verdict=allow dst=172.217.114.4:443 168296450:38790>-1395035644:443
+11-29 21:31:26.654  6680  6729 I A026    : A026 syn 185.15.59.224:80 srcPort=36496
+11-29 21:31:26.714  6680  6729 I A026    : A027 http name=en.wikipedia.org why=host bytes=184 segs=1 layer=off verdict=allow dst=185.15.59.224:80 168296450:36496>-1190183968:80
+11-29 21:31:26.893  6680  6729 I A026    : A026 syn 172.217.116.4:443 srcPort=38322
+11-29 21:31:26.921  6680  6729 I A026    : A027 tls name=android.googleapis.com why=sni bytes=2330 segs=2 layer=off verdict=allow dst=172.217.116.4:443 168296450:38322>-1395035132:443
+11-29 21:31:28.239  6680  6729 I A026    : A026 syn 142.251.156.7:443 srcPort=35700
+11-29 21:31:28.294  6680  6729 I A026    : A027 tls name=play-fe.googleapis.com why=sni bytes=2322 segs=2 layer=off verdict=allow dst=142.251.156.7:443 168296450:35700>-1896113145:443
+11-29 21:31:28.785  6680  6729 I A026    : A026 syn 104.20.26.136:80 srcPort=35778
+11-29 21:31:28.803  6680  6729 I A026    : A027 http name=example.org why=host bytes=179 segs=1 layer=off verdict=allow dst=104.20.26.136:80 168296450:35778>1746147976:80
+11-29 21:31:30.986  6680  6729 I A026    : A026 syn 1.1.1.1:443 srcPort=39052
+11-29 21:31:31.036  6680  6729 I A026    : A027 tls name=none why=no-sni bytes=233 segs=1 layer=off verdict=allow dst=1.1.1.1:443 168296450:39052>16843009:443
+11-29 21:31:31.634  6680  6729 I A026    : A026 syn 172.217.114.4:443 srcPort=54688
+11-29 21:31:31.673  6680  6729 I A026    : A027 tls name=www.googleapis.com why=sni bytes=2290 segs=2 layer=off verdict=allow dst=172.217.114.4:443 168296450:54688>-1395035644:443
+11-29 21:31:32.421  6680  6729 I A026    : A026 dot flow-close 168296450:40234>16777219:853 up=2125 down=5565
+11-29 21:31:32.969  6680  6729 I A026    : A026 syn 142.251.150.120:443 srcPort=60792
+11-29 21:31:33.038  6680  6729 I A026    : A027 tls name=connectivitycheck.gstatic.com why=sni bytes=582 segs=1 layer=off verdict=allow dst=142.251.150.120:443 168296450:60792>-1896114568:443
+11-29 21:31:35.089  6680  6729 I A026    : A026 syn 1.0.0.3:853 srcPort=57518
+11-29 21:31:35.121  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:57518>16777219:853
+11-29 21:31:43.179  5984  5984 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-29 21:31:43.684  6680  6680 I A026    : STATS pid=6680 running=true dns_qname_seen=4 dns_relayed=4 dot853_sni_seen=6 http_host=2 tcp853_relayed=6 tcp_client_rst=11 tcp_closed=22 tcp_connect_ok=39 tcp_in_bytes_accepted=411 tcp_in_not_accepted=1 tcp_out_bytes_sent=17238 tcp_retransmit=2 tcp_rst_sent=4 tcp_syn=39 tcp_upstream_read_err=4 tls_multi_segment=16 tls_no-sni=1 tls_sni=30 udp443_rejected=39 udp_in=4 udp_out=4 v6_rejected=104 relayed853[flows=6 up=8298 down=31001]
+11-29 21:31:43.823  6680  6729 I A026    : A026 syn 172.217.112.4:443 srcPort=39116
+11-29 21:31:43.839  6680  6729 I A026    : A027 tls name=play.googleapis.com why=sni bytes=605 segs=1 layer=off verdict=allow dst=172.217.112.4:443 168296450:39116>-1395036156:443

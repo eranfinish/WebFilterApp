@@ -1,0 +1,17 @@
+--------- beginning of main
+11-30 16:29:23.346  3290  9699 I A026    : A026 syn 1.0.0.3:853 srcPort=39050
+11-30 16:29:23.378  3290  9699 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:39050>16777219:853
+11-30 16:29:23.561  3290  9699 I A026    : A026 syn 104.18.6.137:443 srcPort=38012
+11-30 16:29:23.617  3290  9699 I A026    : A027 tls name=crypto.cloudflare.com why=sni bytes=1795 segs=2 layer=on verdict=allow dst=104.18.6.137:443 168296450:38012>1746011785:443
+11-30 16:29:23.617  3290  9699 I A026    : A026 syn 104.18.6.137:443 srcPort=38020
+11-30 16:29:23.658  3290  9699 I A026    : A027 tls name=crypto.cloudflare.com why=sni bytes=1795 segs=2 layer=on verdict=allow dst=104.18.6.137:443 168296450:38020>1746011785:443
+11-30 16:29:24.717  3290  9699 I A026    : A026 syn 74.125.132.94:443 srcPort=41222
+11-30 16:29:24.818  3290  9699 I A026    : A027 tls name=beacons.gcp.gvt2.com why=sni bytes=1794 segs=2 layer=on verdict=allow dst=74.125.132.94:443 168296450:41222>1249739870:443
+11-30 16:29:34.586  3290  9699 I A026    : A026 syn 1.0.0.3:853 srcPort=58036
+11-30 16:29:34.598  3290  9699 I A026    : A026 dot flow-close 168296450:39050>16777219:853 up=1213 down=2613
+11-30 16:29:34.648  3290  9699 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:58036>16777219:853
+11-30 16:29:35.142  3290  9699 I A026    : A026 syn 172.66.157.237:443 srcPort=49026
+11-30 16:29:35.166  3290  9699 I A026    : A027 tls name=example.org why=sni bytes=1785 segs=2 layer=on verdict=allow dst=172.66.157.237:443 168296450:49026>-1404920339:443
+11-30 16:29:44.799  3290  9699 I A026    : A026 dot flow-close 168296450:58036>16777219:853 up=909 down=1629
+11-30 16:30:25.720  4668  4668 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-30 16:30:26.223  3290  3290 I A026    : STATS pid=3290 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=6 tcp853_relayed=6 tcp_closed=6 tcp_connect_ok=13 tcp_in_bytes_accepted=96 tcp_out_bytes_sent=54359 tcp_syn=13 tls_multi_segment=5 tls_sni=7 udp443_rejected=30 udp_in=2 udp_out=2 v6_rejected=24 relayed853[flows=6 up=6218 down=24161]

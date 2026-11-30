@@ -1,0 +1,33 @@
+--------- beginning of main
+11-29 21:30:51.899  5984  5984 I A026    : op=lockdown_on user=UserHandle{10} -> set always-on pkg=com.webfilter.spike.a026 lockdown=true; readback pkg=com.webfilter.spike.a026 lockdown=true
+11-29 21:30:52.509  6680  6680 I A026    : onCreate pid=6680 uptimeMs=113513 wall=1795987852509
+11-29 21:30:52.509  6680  6680 I A026    : onStartCommand startId=1 flags=0 running=false wall=1795987852509
+11-29 21:30:52.539  6680  6680 I A026    : config dot853=relay addDns=true dohNames=false dohIp=false sni=false http=false noName=allow block=[wikipedia.org, veto-test.example] dohIps=[] upstream dns at start=/10.0.2.3 uptimeMs=113543
+11-29 21:30:52.745  5984  5984 I A026    : op=start user=UserHandle{10} -> startService requested wall=1795987852745
+11-29 21:30:52.843  6680  6680 I A026    : establish ok pid=6680 uptimeMs=113847 wall=1795987852843 addDns=true
+11-29 21:30:52.982  6680  6680 I A026    : onStartCommand startId=2 flags=0 running=true wall=1795987852982
+11-29 21:30:53.179  6680  6729 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-29 21:30:53.180  6680  6729 I A026    : upstream dns resolved /10.0.2.3 uptimeMs=114185
+11-29 21:30:53.186  6680  6729 I A026    : A026 dns qname=storage.googleapis.com dst=10.8.0.1:53
+11-29 21:30:53.222  6680  6729 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-29 21:30:53.252  6680  6729 I A026    : A026 syn 142.250.75.91:443 srcPort=49134
+11-29 21:30:53.324  6680  6729 I A026    : A027 tls name=storage.googleapis.com why=sni bytes=597 segs=1 layer=off verdict=allow dst=142.250.75.91:443 168296450:49134>-1896199333:443
+11-29 21:30:53.373  6680  6729 I A026    : A026 dns qname=family.cloudflare-dns.com dst=10.8.0.1:53
+11-29 21:30:53.691  6680  6729 I A026    : A026 syn 1.0.0.3:853 srcPort=45428
+11-29 21:30:53.698  6680  6729 I A026    : A026 syn 1.1.1.3:853 srcPort=34576
+11-29 21:30:53.812  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.1.1.3:853 168296450:34576>16843011:853
+11-29 21:30:53.863  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:45428>16777219:853
+11-29 21:30:54.104  6680  6729 I A026    : A026 dot flow-close 168296450:45428>16777219:853 up=683 down=3790
+11-29 21:30:54.163  6680  6729 I A026    : A026 syn 1.0.0.3:853 srcPort=45444
+11-29 21:30:54.201  6680  6729 I A026    : A026 dot flow-close 168296450:34576>16843011:853 up=683 down=3791
+11-29 21:30:54.204  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:45444>16777219:853
+11-29 21:30:55.713  6680  6729 I A026    : A026 syn 1.0.0.3:853 srcPort=45448
+11-29 21:30:55.762  6680  6729 I A026    : A026 dot sni=family.cloudflare-dns.com dst=1.0.0.3:853 168296450:45448>16777219:853
+11-29 21:30:56.130  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=50118
+11-29 21:30:56.321  6680  6729 I A026    : A027 tls name=android-safebrowsing.google.com why=sni bytes=1805 segs=2 layer=off verdict=allow dst=142.250.75.110:443 168296450:50118>-1896199314:443
+11-29 21:30:56.421  6680  6729 I A026    : A026 syn 142.250.75.110:443 srcPort=50124
+11-29 21:30:56.504  6680  6729 I A026    : A027 tls name=android-safebrowsing.google.com why=sni bytes=1773 segs=2 layer=off verdict=allow dst=142.250.75.110:443 168296450:50124>-1896199314:443
+11-29 21:30:56.959  6680  6729 I A026    : A026 syn 142.251.156.7:443 srcPort=58342
+11-29 21:30:57.095  6680  6729 I A026    : A027 tls name=play-fe.googleapis.com why=sni bytes=2226 segs=2 layer=off verdict=allow dst=142.251.156.7:443 168296450:58342>-1896113145:443
+11-29 21:30:58.833  6680  6729 I A026    : A026 syn 142.251.153.8:443 srcPort=52090
+11-29 21:30:58.883  6680  6729 I A026    : A027 tls name=mobileconfiguration-pa.googleapis.com why=sni bytes=1779 segs=2 layer=off verdict=allow dst=142.251.153.8:443 168296450:52090>-1896113912:443

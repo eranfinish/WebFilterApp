@@ -1,0 +1,3 @@
+11-30 16:20:22.743  3290  3533 I A026    : A027 tls name=example.org why=sni bytes=1721 segs=2 layer=on verdict=allow dst=104.20.26.136:443 168296450:39136>1746147976:443
+11-30 16:20:34.198  4668  4668 I A026    : op=stats user=UserHandle{10} -> STATS broadcast sent
+11-30 16:20:34.700  3290  3290 I A026    : STATS pid=3290 running=true dns_qname_seen=2 dns_relayed=2 dot853_sni_seen=14 http_fin-before-name=1 http_host=3 sni_rst=16 tcp853_relayed=14 tcp_client_rst=14 tcp_closed=95 tcp_connect_ok=108 tcp_in_bytes_accepted=806 tcp_out_bytes_sent=1888 tcp_rst_sent=17 tcp_syn=108 tcp_upstream_read_err=1 tls_multi_segment=75 tls_sni=86 udp443_rejected=94 udp_in=2 udp_out=2 v6_rejected=177 relayed853[flows=14 up=20634 down=60184]
