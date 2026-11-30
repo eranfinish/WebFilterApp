@@ -38,6 +38,8 @@ cd tests/simulation/tools && npm install && npm run validate
 
 מכשירים: `pc-parents` (Hub), `pc-kids` (סוכן: noa, yoav, dana, savta, והחשבון `visitor` שלא מקושר לאף אחד), `laptop-yoav` (סוכן).
 
+**`fixtures/family-android.json`** (חבילת `android` בלבד): noa, yoav ודנה; `pc-parents` (Hub), `pc-kids` (סוכן Windows) ו-`tablet-kids` (סוכן Android, `os: android`): משתמש Android לכל ילד, `accountId` אטום (`android-user-10`), ומשתמש ההורים `android-user-0` מקושר לדנה. אפליקציות לפי **שם חבילה באותיות קטנות** (`com.example.*`, שמות סינתטיים).
+
 כלל גלובלי קבוע: `mashov.info` — **מותר תמיד**. אפליקציה קבועה: `schoolapp.exe` — מותרת תמיד.
 
 תאריכים שימושיים (2026): 1.11 = יום א' · 6.11 = יום ו' · 7.11 = שבת · 25.10 = יום א', סוף שעון קיץ בישראל (02:00 → 01:00).
@@ -109,6 +111,14 @@ cd tests/simulation/tools && npm install && npm run validate
 | הארכה סמוך לחצות | החלון הזמני נעצר ב-`24:00`, וההארכה שייכת ליום שבו ניתנה |
 | `pause` | עד `until`: הכול מותר (`allowed_paused`), לא נספר זמן |
 | `startHomework` | ל-N דקות: קטגוריית "חינוכי" ו"מותר תמיד" מותרים גם מחוץ לחלון ואחרי המכסה (`allowed_homework` / `allowed_always`); כל השאר `blocked_homework`; לא נספר זמן |
+
+### Android (ANDROID-PLAN §4; התרחישים `AND-*` ב-`engine/android.json`)
+
+| נושא | כלל |
+|------|-----|
+| זמן מסך | ב-Android `browse` הוא heartbeat של **מסך דלוק** במשתמש של הילד; `active: false` = מסך כבוי (לא נספר). שאר כללי הספירה (§6) זהים, והמכסה משותפת עם מחשבי Windows לפי דקה (איחוד) |
+| `app` בתוך session | אופציונלי, Android בלבד: החבילה שבחזית. heartbeat בחבילה "תמיד מותרת" (`alwaysAllowed` + `allow` פעיל, חבר או גלובלי) **לא נספר**. אין מקבילה ב-C#; הסמכות היא ANDROID-PLAN §4. סשן שלם בלבד: דקה שמערבבת חבילה תמיד-מותרת וחבילה אחרת היא שאלה פתוחה |
+| אפליקציה לפי חבילה | `app: { package }` מול `appRules` מסוג `package`; החלטות כמו §7. בקשת `app` עם יעד שאינו נתיב: `target_key` באותיות קטנות, ואישור יוצר כלל `package` |
 
 ## 7. אפליקציות (שכבת WFP)
 
