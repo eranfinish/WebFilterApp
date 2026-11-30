@@ -7,6 +7,7 @@ import com.webfilter.core.dto.FamilyBundle
 import com.webfilter.core.dto.HubJson
 import com.webfilter.core.dto.SnapshotDto
 import com.webfilter.core.model.BaselineProtection
+import com.webfilter.core.model.FamilyConfig
 import kotlinx.serialization.Serializable
 
 /**
@@ -48,7 +49,7 @@ object ChildPolicyBuilder {
         val ownAccount = account?.copy(member = memberId) ?: AccountDto(accountId, accountId, null, false)
 
         val memberCategories = bundle.memberCategories.filter { it.member == memberId }
-        val neededCategories = (memberCategories.map { it.category } + BaselineProtection.ADULT_CATEGORY).map { it.lowercase() }.toSet()
+        val neededCategories = (memberCategories.map { it.category } + BaselineProtection.ADULT_CATEGORY + FamilyConfig.EDUCATIONAL_CATEGORY).map { it.lowercase() }.toSet()
         val slice = FamilyBundle(
             version = bundle.version,
             timeZone = bundle.timeZone,

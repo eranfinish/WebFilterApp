@@ -38,6 +38,7 @@ class AgentSyncDelegate(
     private val onSnapshotApplied: (CoreSnapshotDto) -> Unit,
     private val onProblem: (String, Throwable) -> Unit = { _, _ -> },
     private val onState: (HubState) -> Unit = {},
+    private val capabilities: List<String>? = AndroidCapabilities.REPORTED,
 ) : HubSyncDelegate {
     private val accountsDirty = AtomicBoolean(true)
 
@@ -80,6 +81,8 @@ class AgentSyncDelegate(
             onProblem("snapshot ${snapshot.version}: fan-out failed", e)
         }
     }
+
+    override fun capabilities(): List<String>? = capabilities
 
     override fun onStateChanged(state: HubState) {
         lastState = state

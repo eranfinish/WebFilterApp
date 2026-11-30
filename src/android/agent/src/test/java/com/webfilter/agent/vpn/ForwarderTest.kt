@@ -29,13 +29,12 @@ class ForwarderTest {
         server: LoopbackServer, kind: String, veto: HostVeto = SuffixListVeto(listOf("blocked.wf-test.example", "a1.wf-test.example")),
         mut: (ForwarderConfig) -> ForwarderConfig = { it },
         protector: Protector = NoopProtector,
-        dns: DnsServerProvider = DnsServerProvider { null },
     ): Rig {
         val base = ForwarderConfig(
             tlsPorts = if (kind == "tls") setOf(server.port) else emptySet(),
             httpPorts = if (kind == "http") setOf(server.port) else emptySet(),
         )
-        val (f, t, c) = newForwarder(veto, mut(base), protector, dns)
+        val (f, t, c) = newForwarder(veto, mut(base), protector)
         return Rig(f, t, c).track()
     }
 
@@ -219,21 +218,65 @@ class ForwarderTest {
         assertEquals(0, server.accepted.get())
     }
 
-    @Test fun port853IsRelayedWithoutInspection() {
-        val server = LoopbackServer(reply = { it.reversed().toByteArray() }).track()
-        val r = rig(server, "none", mut = { it.copy(tlsPorts = emptySet()) })
-        // the test server's port stands in for 853: relay is the default for every uninspected port
+    // The test server's port stands in for 853; the allowed DoT host is a name of the sample hellos. The veto blocks a1 and is
+    // never asked for DoT: a1 as the allowed host still relays.
+    private fun dotRig(server: LoopbackServer, allowed: String = "a2.wf-test.example") =
+        rig(server, "none", mut = { it.copy(tlsPorts = emptySet(), dotPorts = setOf(server.port), dotAllowedHost = allowed) })
+
+    @Test fun port853IsRelayedOnlyWhenTheSniIsTheDevicesPrivateDnsHost() {
+        val server = LoopbackServer(reply = { "DOT-REPLY".toByteArray() }).track()
+        val r = dotRig(server)
+        val hello = Samples.sni["a2.wf-test.example"]!!
         val c = client(r, server)
         assertTrue(c.connect())
-        c.sendData("nameless bytes, never inspected".toByteArray())
-        assertTrue(c.pump(3000) { c.receivedBytes().size == 31 })
-        assertEquals("nameless bytes, never inspected".reversed(), String(c.receivedBytes()))
-        assertEquals(0, r.counters["verdict_no-sni"])
+        c.sendSplit(hello, 1360)
+        assertTrue(c.pump(3000) { String(c.receivedBytes()) == "DOT-REPLY" })
+        assertArrayEquals(hello, server.receivedBytes())
+        assertEquals(1, r.counters["tcp853_relayed"]); assertEquals(0, r.counters["tcp853_blocked"])
     }
 
-    @Test fun realPort853IsNotInTheRefusedOrInspectedSets() {
+    @Test fun port853WithAnotherProviderSniIsResetAndNothingReachesTheServer() {
+        val server = LoopbackServer().track()
+        val r = dotRig(server)
+        val c = client(r, server)
+        assertTrue(c.connect())
+        c.sendSplit(Samples.sni["a3.wf-test.example"]!!, 1360)
+        assertTrue(c.pump(3000) { c.gotRst })
+        Thread.sleep(200)
+        assertEquals(0, server.receivedBytes().size)
+        assertEquals(1, r.counters["tcp853_blocked"]); assertEquals(0, r.counters["tcp853_relayed"])
+    }
+
+    @Test fun port853WithoutAnSniOrNotTlsIsReset() {
+        for (bytes in Samples.noSni + listOf("not tls at all, padded to look like data".toByteArray())) {
+            val server = LoopbackServer().track()
+            val r = dotRig(server)
+            val c = client(r, server)
+            assertTrue(c.connect())
+            c.sendData(bytes)
+            assertTrue(c.pump(3000) { c.gotRst })
+            Thread.sleep(100)
+            assertEquals(0, server.receivedBytes().size)
+            assertEquals(1, r.counters["tcp853_blocked"])
+        }
+    }
+
+    @Test fun port853DecisionDoesNotAskTheVetoSoAPauseCannotOpenOtherProviders() {
+        val server = LoopbackServer().track()
+        val r = rig(server, "none", veto = SuffixListVeto(emptyList()),
+            mut = { it.copy(tlsPorts = emptySet(), dotPorts = setOf(server.port), dotAllowedHost = "a2.wf-test.example") })
+        val c = client(r, server)
+        assertTrue(c.connect())
+        c.sendSplit(Samples.sni["a4.wf-test.example"]!!, 1360) // the veto allows every name, DoT still resets it
+        assertTrue(c.pump(3000) { c.gotRst })
+        assertEquals(0, r.counters["allowed"])
+    }
+
+    @Test fun realPort853IsInspectedAndTheDefaultHostIsTheDevicesDnsHost() {
         val cfg = ForwarderConfig()
+        assertTrue(853 in cfg.dotPorts)
         assertFalse(853 in cfg.tcpRefusedPorts); assertFalse(853 in cfg.tlsPorts); assertFalse(853 in cfg.httpPorts)
+        assertEquals("family.cloudflare-dns.com", cfg.dotAllowedHost)
         assertTrue(53 in cfg.tcpRefusedPorts); assertTrue(443 in cfg.udpRejectedPorts)
     }
 
@@ -478,30 +521,106 @@ class ForwarderTest {
         t.interrupt()
     }
 
-    @Test fun dnsToTheTunnelAddressGoesToTheUnderlyingNetworkDnsResolvedAtQueryTime() {
-        val dnsServer = DatagramSocket(0, InetAddress.getByName("127.0.0.1")).track()
-        Thread {
-            val buf = ByteArray(512)
-            val p = DatagramPacket(buf, buf.size)
-            try {
-                dnsServer.receive(p)
-                val ans = "ANSWER:".toByteArray() + p.data.copyOf(p.length)
-                dnsServer.send(DatagramPacket(ans, ans.size, p.socketAddress))
-            } catch (e: Exception) { /* closed */ }
-        }.apply { isDaemon = true; start() }
+    // ---- DNS: every UDP datagram to port 53 goes to the family resolver
+
+    /** A stand-in for a family resolver: answers "FAMILY:<query>" (or stays silent), and counts the queries it saw. */
+    private inner class FakeResolver(bind: String, port: Int = 0, val silent: Boolean = false) {
+        val socket = DatagramSocket(port, InetAddress.getByName(bind)).track()
+        val queries = java.util.concurrent.atomic.AtomicInteger()
+        init {
+            Thread {
+                val buf = ByteArray(512)
+                while (!socket.isClosed) {
+                    val p = DatagramPacket(buf, buf.size)
+                    try { socket.receive(p) } catch (e: Exception) { break }
+                    queries.incrementAndGet()
+                    if (silent) continue
+                    val ans = "FAMILY:".toByteArray() + p.data.copyOf(p.length)
+                    socket.send(DatagramPacket(ans, ans.size, p.socketAddress))
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        val port: Int get() = socket.localPort
+    }
+
+    private val appV4 = byteArrayOf(10, 8, 0, 2)
+
+    private fun dnsRig(resolvers: List<InetAddress>, port: Int, idleMs: Long = 5000): Rig {
         val server = LoopbackServer().track()
-        var provider: InetAddress? = null // not available yet: the first query is dropped, not crashed
-        val r = rig(server, "none", mut = { it.copy(dnsUpstreamPort = dnsServer.localPort) }, dns = { provider })
-        val tunDns = byteArrayOf(10, 8, 0, 1)
-        r.fwd.submit(Packets.buildUdp(4, byteArrayOf(10, 8, 0, 2), 50003, tunDns, 53, "q0".toByteArray(), 0, 2))
-        assertTrue(waitFor { r.counters["dns_no_upstream"] == 1L })
-        provider = InetAddress.getByName("127.0.0.1")
-        r.fwd.submit(Packets.buildUdp(4, byteArrayOf(10, 8, 0, 2), 50004, tunDns, 53, "q1".toByteArray(), 0, 2))
+        return rig(server, "none", mut = { it.copy(familyDns = resolvers, dnsUpstreamPort = port, dnsIdleMs = idleMs) })
+    }
+
+    private fun answer(r: Rig): Pair<String, IpPacket> {
         val reply = r.tun.poll(3000)!!
         val u = Packets.parseUdp(reply)!!
-        assertEquals("ANSWER:q1", String(reply.buf, u.dataOff, u.dataLen))
-        assertArrayEquals(tunDns, reply.src) // the app sees the answer coming from the address it asked
-        assertEquals(53, u.srcPort)
+        return String(reply.buf, u.dataOff, u.dataLen) to reply
+    }
+
+    @Test fun dnsToTheVirtualDnsAddressGoesToTheFamilyResolverAndTheAnswerComesFromTheAskedAddress() {
+        val family = FakeResolver("127.0.0.1")
+        val r = dnsRig(listOf(InetAddress.getByName("127.0.0.1")), family.port)
+        val tunDns = byteArrayOf(10, 8, 0, 1)
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50004, tunDns, 53, "q1".toByteArray(), 0, 2))
+        val (text, reply) = answer(r)
+        assertEquals("FAMILY:q1", text)
+        assertArrayEquals(tunDns, reply.src)
+        assertEquals(53, Packets.parseUdp(reply)!!.srcPort)
+        assertEquals(1, family.queries.get())
+    }
+
+    @Test fun dnsToAnyOtherAddressIsRedirectedToTheFamilyResolverToo() {
+        val family = FakeResolver("127.0.0.1")
+        val r = dnsRig(listOf(InetAddress.getByName("127.0.0.1")), family.port)
+        val google = byteArrayOf(8, 8, 8, 8)
+        val chosen = byteArrayOf(9, 9, 9, 9)
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50010, google, 53, "g".toByteArray(), 0, 1))
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50011, chosen, 53, "c".toByteArray(), 0, 1))
+        val seen = mutableMapOf<String, ByteArray>()
+        repeat(2) { val (t, p) = answer(r); seen[t] = p.src }
+        assertArrayEquals(google, seen["FAMILY:g"])
+        assertArrayEquals(chosen, seen["FAMILY:c"])
+        assertEquals(2, family.queries.get())
+    }
+
+    @Test fun dnsToAnIpv6AddressIsRedirectedAndAnsweredFromThatAddress() {
+        val family = FakeResolver("127.0.0.1")
+        val r = dnsRig(listOf(InetAddress.getByName("127.0.0.1")), family.port)
+        val src = ByteArray(16).also { it[0] = 0xfd.toByte(); it[15] = 2 }
+        val dst = InetAddress.getByName("2001:4860:4860::8888").address
+        r.fwd.submit(Packets.buildUdp(6, src, 50012, dst, 53, "v6".toByteArray(), 0, 2))
+        val (text, reply) = answer(r)
+        assertEquals("FAMILY:v6", text)
+        assertArrayEquals(dst, reply.src)
+        assertTrue(Packets.l4Valid(reply))
+    }
+
+    @Test fun theDefaultResolversAreTheFamilyAddressesOfTheDeviceDnsProvider() {
+        val cfg = ForwarderConfig()
+        assertEquals(listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700:0:0:0:0:1113", "2606:4700:4700:0:0:0:0:1003"),
+            cfg.familyDns.map { it.hostAddress })
+        assertEquals(53, cfg.dnsUpstreamPort)
+    }
+
+    @Test fun aResolverThatNeverAnswersMakesTheNextQueriesUseTheNextAddress() {
+        val silent = FakeResolver("127.0.0.1", silent = true)
+        val second = FakeResolver("127.0.0.2", silent.port)
+        val r = dnsRig(listOf(InetAddress.getByName("127.0.0.1"), InetAddress.getByName("127.0.0.2")), silent.port, idleMs = 300)
+        val tunDns = byteArrayOf(10, 8, 0, 1)
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50020, tunDns, 53, "a".toByteArray(), 0, 1))
+        assertTrue(waitFor { silent.queries.get() == 1 })
+        assertTrue(waitFor { r.counters["dns_failover"] == 1L })
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50021, tunDns, 53, "b".toByteArray(), 0, 1))
+        assertEquals("FAMILY:b", answer(r).first)
+        assertEquals(1, second.queries.get())
+    }
+
+    @Test fun udpToOtherPortsIsStillRelayedToTheAskedAddress() {
+        val echo = FakeResolver("127.0.0.1")
+        val family = FakeResolver("127.0.0.1")
+        val r = dnsRig(listOf(InetAddress.getByName("127.0.0.1")), family.port)
+        r.fwd.submit(Packets.buildUdp(4, appV4, 50030, LOOPBACK, echo.port, "x".toByteArray(), 0, 1))
+        assertEquals("FAMILY:x", answer(r).first)
+        assertEquals(0, family.queries.get())
     }
 
     @Test fun udpToAClosedPortReturnsIcmpPortUnreachable() {

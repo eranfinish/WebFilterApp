@@ -2,8 +2,6 @@ package com.webfilter.agent.vpn
 
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.os.Process
@@ -13,7 +11,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.DatagramSocket
-import java.net.InetAddress
 import java.net.Socket
 
 /**
@@ -88,7 +85,6 @@ class TunnelVpnService : VpnService() {
             sink = { packet -> try { out.write(packet) } catch (e: IOException) { counters.inc("tun_write_error") } },
             sockets = ProtectedSockets(protector, counters),
             veto = veto,
-            dns = UnderlyingDns(applicationContext),
             counters = counters,
             config = ForwarderConfig(mtu = MTU),
         )
@@ -143,28 +139,5 @@ class TunnelVpnService : VpnService() {
         fun start(ctx: Context) {
             ctx.startService(Intent(ctx, TunnelVpnService::class.java))
         }
-    }
-}
-
-/** The DNS server of the best non-VPN network, looked up per query (at start it can still be null, A0.2b). */
-class UnderlyingDns(private val ctx: Context) : DnsServerProvider {
-    @Volatile private var cached: InetAddress? = null
-    @Volatile private var cachedAt = 0L
-
-    override fun current(): InetAddress? {
-        val now = System.currentTimeMillis()
-        cached?.let { if (now - cachedAt < 5_000) return it }
-        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
-        val candidates = cm.allNetworks.mapNotNull { n ->
-            val caps = cm.getNetworkCapabilities(n) ?: return@mapNotNull null
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
-            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return@mapNotNull null
-            val dns = cm.getLinkProperties(n)?.dnsServers?.firstOrNull { it.address.size == 4 } ?: cm.getLinkProperties(n)?.dnsServers?.firstOrNull()
-            if (dns == null) null else Pair(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED), dns)
-        }
-        val best = candidates.firstOrNull { it.first }?.second ?: candidates.firstOrNull()?.second
-        cached = best
-        cachedAt = now
-        return best
     }
 }

@@ -65,6 +65,8 @@ data class UploadDto(
     val events: List<UploadEventDto> = emptyList(),
     val queuedRequests: List<RequestDto> = emptyList(),
     val accounts: List<AccountDto>? = null,
+    /** What this device enforces (the closed list of `DeviceCapabilities.cs`); omitted when null, which the hub reads as "not reported". */
+    val capabilities: List<String>? = null,
 )
 
 /** [eventId] is unique per device; the hub ignores ids it already stored. */

@@ -182,11 +182,10 @@ fun newForwarder(
     veto: HostVeto = SuffixListVeto(emptyList()),
     config: ForwarderConfig = ForwarderConfig(),
     protector: Protector = NoopProtector,
-    dns: DnsServerProvider = DnsServerProvider { null },
 ): Triple<Forwarder, TunSink, Counters> {
     val counters = Counters()
     val tun = TunSink()
-    val fwd = Forwarder(tun, ProtectedSockets(protector, counters), veto, dns, counters, config)
+    val fwd = Forwarder(tun, ProtectedSockets(protector, counters), veto, counters, config)
     fwd.start()
     return Triple(fwd, tun, counters)
 }

@@ -3,6 +3,8 @@ package com.webfilter.agent.child
 import com.webfilter.agent.chrome.ChromePolicies
 import com.webfilter.agent.chrome.ChromePolicySource
 import com.webfilter.agent.chrome.FailClosedChromePolicy
+import com.webfilter.agent.chrome.UnenforcedBlock
+import com.webfilter.core.chrome.ChromeEnforcement
 import com.webfilter.agent.link.DurableFile
 import com.webfilter.core.urls.IdnMapper
 import java.io.File
@@ -40,6 +42,8 @@ class ChildEnforcer(
     private val source: ChromePolicySource,
     private val idn: IdnMapper,
     private val clock: Clock = Clock.systemUTC(),
+    /** Told when the set of blocks Chrome cannot enforce changes: a summary line with counts and rule ids only, never a URL. */
+    private val onUnenforced: (String) -> Unit = {},
 ) {
     @Volatile
     var engine: ChildPolicyEngine? = null
@@ -81,12 +85,27 @@ class ChildEnforcer(
     private fun applyNow(force: Boolean): Instant? {
         val now = clock.instant()
         val e = engine
-        val map = ChromePolicies.normalize(if (e == null) FailClosedChromePolicy.map() else source.compile(e, now))
+        val out = if (e == null) null else source.compile(e, now)
+        report(out?.unenforced.orEmpty())
+        val map = ChromePolicies.normalize(out?.policies ?: FailClosedChromePolicy.map())
         if (force || !sameMap(map, lastApplied)) {
             sink.apply(map)
             lastApplied = map
         }
         return e?.nextChange(now)
+    }
+
+    private var lastReport: String? = null
+
+    private fun report(list: List<UnenforcedBlock>) {
+        val text = if (list.isEmpty()) "" else {
+            val none = list.filter { it.enforcement == ChromeEnforcement.NotEnforceable }.map { it.id }.sorted()
+            val part = list.filter { it.enforcement == ChromeEnforcement.Partial }.map { it.id }.sorted()
+            "chrome cannot enforce ${none.size} block(s) [${none.joinToString(",")}], partly ${part.size} [${part.joinToString(",")}]"
+        }
+        if (text == lastReport) return
+        lastReport = text
+        if (text.isNotEmpty()) onUnenforced(text)
     }
 
     private fun sameMap(a: Map<String, Any>, b: Map<String, Any>?): Boolean {

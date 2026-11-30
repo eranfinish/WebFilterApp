@@ -40,6 +40,17 @@ class VerdictPolicy(
         counters.inc(if (blocked) "blocked_veto" else "allowed")
         return blocked
     }
+
+    /**
+     * DNS over TLS (port 853): relayed only to the device's own Private DNS host. The veto is not asked (it would exempt that host
+     * anyway, and a pause must not open DoT to other providers); another SNI, or none, is reset.
+     */
+    fun blocksDot(done: Inspection.Done, allowedHost: String): Boolean {
+        counters.inc("verdict_${done.source.key}")
+        val ok = done.host != null && done.host == allowedHost
+        counters.inc(if (ok) "tcp853_relayed" else "tcp853_blocked")
+        return !ok
+    }
 }
 
 /**
@@ -56,7 +67,6 @@ class Forwarder(
     private val sink: PacketSink,
     private val sockets: ProtectedSockets,
     veto: HostVeto,
-    private val dns: DnsServerProvider,
     val counters: Counters,
     private val config: ForwarderConfig = ForwarderConfig(),
     private val clock: Clock = Clock { System.currentTimeMillis() },
@@ -72,6 +82,9 @@ class Forwarder(
     private var thread: Thread? = null
     private var lastTick = 0L
     private val tmp = ByteArray(16 * 1024)
+
+    /** Index into [ForwarderConfig.familyDns] of the resolver new DNS flows use; moves on when a flow got no answer at all. */
+    private var dnsIndex = 0
 
     val tcpFlowCount: Int get() = tcp.size
     val udpFlowCount: Int get() = udp.size
@@ -133,7 +146,11 @@ class Forwarder(
 
     private fun tick(now: Long) {
         for (f in tcp.values.toList()) try { f.tick(now) } catch (e: Exception) { f.abort() }
-        for (f in udp.values.toList()) if (now - f.lastActivity > f.idleMs) f.destroy()
+        for (f in udp.values.toList()) if (now - f.lastActivity > f.idleMs) {
+            // A DNS flow that never got an answer: the next new query goes to the next family resolver.
+            if (f.isDns && f.replies == 0) { dnsIndex++; counters.inc("dns_failover") }
+            f.destroy()
+        }
         counters.set("tcp_flows", tcp.size.toLong())
         counters.set("udp_flows", udp.size.toLong())
     }
@@ -193,6 +210,7 @@ class Forwarder(
         if (!isUnicast(ip.dst)) { counters.inc("dropped_nonunicast"); replyRstTo(ip, seg); return }
         val inspector = when (seg.dstPort) {
             in config.tlsPorts -> FlowInspector(FlowInspector.Kind.TLS)
+            in config.dotPorts -> FlowInspector(FlowInspector.Kind.TLS)
             in config.httpPorts -> FlowInspector(FlowInspector.Kind.HTTP)
             else -> null
         }
@@ -205,7 +223,6 @@ class Forwarder(
         try {
             val connected = ch.connect(InetSocketAddress(key.dst, seg.dstPort))
             tcp[key] = flow
-            if (seg.dstPort == 853) counters.inc("tcp853_relayed")
             counters.inc("tcp_flows_opened")
             if (connected) flow.onConnected() else flow.updateInterest()
         } catch (e: Exception) {
@@ -392,7 +409,8 @@ class Forwarder(
         }
 
         private fun decide(r: Inspection.Done) {
-            if (policy.blocks(r)) {
+            val blocked = if (sPort in config.dotPorts) policy.blocksDot(r, config.dotAllowedHost) else policy.blocks(r)
+            if (blocked) {
                 sendRst()
                 destroy()
             } else {
@@ -529,17 +547,29 @@ class Forwarder(
         var flow = udp[key]
         if (flow == null) {
             if (udp.size >= config.maxUdpFlows) { counters.inc("flow_cap_rejected"); return }
-            val isDns = ip.version == 4 && ip.dst.contentEquals(config.tunDnsV4) && dg.dstPort == 53
-            val target: InetAddress = if (isDns) {
-                dns.current() ?: run { counters.inc("dns_no_upstream"); return }
-            } else key.dst
+            // Every datagram to port 53, to any address, is a DNS query for the family resolver (never the network's own resolver
+            // and never the server the app chose). The reply is written back as if from the address the app asked.
+            val isDns = dg.dstPort == 53
             val ch = try { sockets.openUdp() } catch (e: IOException) { return }
-            try {
-                ch.connect(InetSocketAddress(target, if (isDns) config.dnsUpstreamPort else dg.dstPort))
-            } catch (e: Exception) {
+            var connected = false
+            if (isDns) {
+                val n = config.familyDns.size
+                for (i in 0 until n) {
+                    try {
+                        ch.connect(InetSocketAddress(config.familyDns[Math.floorMod(dnsIndex + i, n)], config.dnsUpstreamPort))
+                        connected = true
+                        break
+                    } catch (e: Exception) {
+                        counters.inc("dns_connect_fail")
+                    }
+                }
+            } else {
+                try { ch.connect(InetSocketAddress(key.dst, dg.dstPort)); connected = true } catch (e: Exception) { /* below */ }
+            }
+            if (!connected) {
                 runCatching { ch.close() }; counters.inc("udp_connect_fail"); return
             }
-            flow = UdpFlow(key, ip, dg, ch, if (isDns) config.dnsIdleMs else config.udpIdleMs)
+            flow = UdpFlow(key, ip, dg, ch, if (isDns) config.dnsIdleMs else config.udpIdleMs, isDns)
             udp[key] = flow
             ch.register(selector, SelectionKey.OP_READ, flow)
             counters.inc(if (isDns) "dns_forwarded" else "udp_flows_opened")
@@ -548,8 +578,9 @@ class Forwarder(
     }
 
     private inner class UdpFlow(
-        val key: UdpKey, ip: IpPacket, dg: UdpDatagram, val ch: DatagramChannel, val idleMs: Long,
+        val key: UdpKey, ip: IpPacket, dg: UdpDatagram, val ch: DatagramChannel, val idleMs: Long, val isDns: Boolean,
     ) {
+        var replies = 0
         val ver = ip.version
         val clientAddr = ip.src
         val serverAddr = ip.dst // what the app believes it talks to (the virtual DNS address for DNS)
@@ -575,6 +606,7 @@ class Forwarder(
             val n = try { ch.read(bb) } catch (e: PortUnreachableException) { icmp(); return }
             if (n < 0) return
             lastActivity = clock.nowMs()
+            replies++
             // A reply larger than the MTU would need IP fragmentation; the app's resolver or stack retries over TCP/smaller.
             val hdr = if (ver == 4) 28 else 48
             if (n + hdr > config.mtu) { counters.inc("udp_reply_too_big"); return }

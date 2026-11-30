@@ -1,14 +1,15 @@
 package com.webfilter.agent.child
 
 import com.webfilter.agent.sync.SnapshotBridge
-import com.webfilter.core.decisions.Decision
-import com.webfilter.core.decisions.DecisionResult
-import com.webfilter.core.decisions.ReasonCode
 import com.webfilter.core.engine.AgentCore
 import com.webfilter.core.engine.Decider
 import com.webfilter.core.engine.HubSnapshot
 import com.webfilter.core.model.DeviceAccount
+import com.webfilter.core.decisions.DecisionResult
+import com.webfilter.core.time.TimeState
 import com.webfilter.core.model.EffectiveUrlPolicy
+import com.webfilter.core.model.FilterMode
+import com.webfilter.core.model.YouTubeMode
 import com.webfilter.core.urls.IdnMapper
 import com.webfilter.core.urls.UrlNormalizer
 import java.time.Instant
@@ -25,6 +26,18 @@ class ChildPolicyEngine(val policy: ChildPolicy, idn: IdnMapper) {
     val version: Int get() = policy.version
     val memberId: String? get() = account.memberId
 
+    /** The member's time state now (daily limit, schedule window), from the hub's usage in the policy; Unlimited for an unlinked account. */
+    fun timeState(now: Instant): TimeState = memberId?.let { core.timeStatus(it, now).state } ?: TimeState.Unlimited
+
+    /** True when the member has schedules or daily limits: the time state can then change at any minute, so the child looks again every minute. */
+    val hasTimeRules: Boolean get() = memberId?.let { m -> snapshot.config.schedules.any { it.memberId == m } || snapshot.config.dailyLimits.any { it.memberId == m } } == true
+
+    /** The policy of an account no parent has linked (`Decider.unlinkedUrl`): allowlist mode, YouTube off, only the always-allowed global rules. */
+    fun unlinkedPolicy(now: Instant): EffectiveUrlPolicy = EffectiveUrlPolicy(
+        "", FilterMode.Allowlist, YouTubeMode.Off, emptyList(),
+        snapshot.config.rules.filter { it.memberId == null && it.alwaysAllowed && it.isActiveAt(now) }, emptyList(),
+    )
+
     /** The decision for [url] now, without recording anything (the child's own events are a later milestone). */
     fun explainUrl(url: String, now: Instant): DecisionResult = core.explainUrl(account, url, now)
 
@@ -40,33 +53,3 @@ class ChildPolicyEngine(val policy: ChildPolicy, idn: IdnMapper) {
     }
 }
 
-/** The tunnel's answer for one destination. */
-data class VetoResult(val block: Boolean, val reason: ReasonCode, val policyVersion: Int?)
-
-/**
- * The hook the tunnel (another developer's `vpn` package) calls to get the parent's veto for a host it saw in an SNI or a
- * connection (ANDROID-PLAN, hybrid model 2026-11-29: our rules only add blocks). It never opens what another filter blocks, so
- * the allowlist mode's default block is not a veto. It must be cheap and thread-safe.
- */
-fun interface TunnelVeto {
-    fun check(host: String, now: Instant): VetoResult
-}
-
-/** [TunnelVeto] over whatever policy the child currently holds ([engine] is read on every call). */
-class PolicyTunnelVeto(private val engine: () -> ChildPolicyEngine?) : TunnelVeto {
-    override fun check(host: String, now: Instant): VetoResult {
-        // Fail closed (rule 4) while no policy has arrived: the tunnel can tell this apart by the reason.
-        val e = engine() ?: return VetoResult(true, ReasonCode.BlockedServiceUnavailable, null)
-        val result = e.explainUrl("https://$host/", now)
-        val block = result.decision == Decision.Block && result.reason in DOMAIN_LEVEL_BLOCKS
-        return VetoResult(block, result.reason, e.version)
-    }
-
-    companion object {
-        /** Blocks that depend on the host alone. Time, path and allowlist-default blocks are enforced elsewhere. */
-        val DOMAIN_LEVEL_BLOCKS = setOf(
-            ReasonCode.BlockedRule, ReasonCode.BlockedCategory, ReasonCode.BlockedBaselineAdult,
-            ReasonCode.BlockedIpLiteral, ReasonCode.BlockedYouTubeOff,
-        )
-    }
-}

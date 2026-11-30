@@ -58,6 +58,9 @@ interface HubSyncDelegate {
     fun onSnapshot(snapshot: SnapshotDto)
 
     fun onStateChanged(state: HubState) {}
+
+    /** What this device enforces, sent with every upload (the hub stores it only when it changed). Null: not reported. */
+    fun capabilities(): List<String>? = null
 }
 
 class HubTimings(
@@ -245,7 +248,7 @@ class HubSession private constructor(
         val pending = delegate.takeUpload()
         val queued = outbox.pending()
         try {
-            val dto = UploadDto(credentials.deviceId, pending.usage, pending.events, queued, pending.accounts)
+            val dto = UploadDto(credentials.deviceId, pending.usage, pending.events, queued, pending.accounts, delegate.capabilities())
             execute(syncClient, { h -> post(h, HubPaths.UPLOAD, HubJson.encodeToString(UploadDto.serializer(), dto)) }) { requireSuccess(it) }
             outbox.delivered(queued.map { it.id })
         } catch (e: Throwable) {

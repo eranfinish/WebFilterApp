@@ -7,12 +7,9 @@ import com.webfilter.agent.TestBundles.YOAV
 import com.webfilter.agent.TestBundles.rule
 import com.webfilter.agent.child.ChildEnforcer
 import com.webfilter.agent.child.ChildPolicyBuilder
-import com.webfilter.agent.child.ChildPolicyEngine
 import com.webfilter.agent.child.ChildPolicyStore
 import com.webfilter.agent.child.ChromeSink
-import com.webfilter.agent.child.PolicyTunnelVeto
-import com.webfilter.agent.chrome.PlaceholderChromePolicySource
-import com.webfilter.core.decisions.ReasonCode
+import com.webfilter.agent.chrome.CompilerChromePolicySource
 import com.webfilter.core.dto.MemberCategoryDto
 import com.webfilter.core.dto.SnapshotDto
 import java.io.File
@@ -23,6 +20,7 @@ import java.time.ZoneOffset
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -43,7 +41,7 @@ class ChildEnforcerTest {
     @AfterTest fun cleanup() { dir.deleteRecursively() }
 
     private fun enforcer(account: String = NOA) = ChildEnforcer(
-        account, ChildPolicyStore(file), sink, PlaceholderChromePolicySource(TestBundles.urls()), TestBundles.idn, clock,
+        account, ChildPolicyStore(file), sink, CompilerChromePolicySource(TestBundles.urls()), TestBundles.idn, clock,
     )
 
     private fun json(snap: SnapshotDto, account: String = NOA) = ChildPolicyBuilder.build(snap, DEVICE, account).toJson()
@@ -64,7 +62,7 @@ class ChildEnforcerTest {
         val snap = TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("n", "noa", "noa.com", "block"))))
         val taken = e.take(json(snap))
         assertIs<ChildEnforcer.Taken.Stored>(taken)
-        assertEquals(listOf("noa.com"), blocklist(applied.last()))
+        assertTrue("noa.com" in blocklist(applied.last())!!)
         assertEquals(5, e.storedVersion)
         assertTrue(file.exists())
     }
@@ -77,7 +75,7 @@ class ChildEnforcerTest {
         // a new process: nothing in memory, no hub, no parents' user
         val second = enforcer()
         second.start()
-        assertEquals(listOf("kept.com"), blocklist(applied.single()))
+        assertTrue("kept.com" in blocklist(applied.single())!!)
         assertEquals(5, second.storedVersion)
     }
 
@@ -125,7 +123,7 @@ class ChildEnforcerTest {
         assertTrue("tiktok.com" in blocklist(applied.last())!!)
         e.take(json(TestBundles.snapshot(blocked.copy(version = 6, rules = listOf(rule("req", "noa", "tiktok.com", "allow"))))))
         @Suppress("UNCHECKED_CAST")
-        assertEquals(listOf("tiktok.com"), (applied.last()["URLAllowlist"] as Array<String>).toList())
+        assertTrue("tiktok.com" in (applied.last()["URLAllowlist"] as Array<String>))
     }
 
     @Test fun identicalPolicyIsNotAppliedTwiceButStartAlwaysIs() {
@@ -152,58 +150,31 @@ class ChildEnforcerTest {
         e.start()
         val next = e.take(json(snap)).let { e.engine!!.nextChange(nowValue) }
         assertEquals(Instant.parse("2026-11-30T13:00:00Z"), next)
-        assertNotNull(applied.last()["URLAllowlist"])
+        assertTrue("tiktok.com" in (applied.last()["URLAllowlist"] as Array<*>))
         nowValue = Instant.parse("2026-11-30T13:00:01Z")
         assertNull(e.refresh())
-        assertNull(applied.last()["URLAllowlist"], "the allow rule expired")
+        assertFalse("tiktok.com" in (applied.last()["URLAllowlist"] as Array<*>), "the allow rule expired")
     }
 
     @Test fun unlinkedChildFailsClosedUntilAParentLinksIt() {
         val e = enforcer(STRANGER)
         e.start()
         e.take(json(TestBundles.snapshot(), STRANGER))
-        assertEquals(listOf("*"), blocklist(applied.last()))
+        assertTrue("*" in blocklist(applied.last())!!)
         val linked = TestBundles.snapshot(TestBundles.bundle(accounts = listOf(com.webfilter.core.dto.AccountDto(STRANGER, "x", "noa", false))))
         e.take(json(linked, STRANGER))
-        assertNull(blocklist(applied.last()), "linked to a blocklist member with no rules: nothing blocked")
+        assertFalse("*" in blocklist(applied.last())!!, "linked to a blocklist member: not everything is blocked any more")
     }
 
-    // ---- the hook the tunnel calls ----
-
-    private fun engine(snap: SnapshotDto, account: String) = ChildPolicyEngine(ChildPolicyBuilder.build(snap, DEVICE, account), TestBundles.idn)
-    private val soon = Instant.parse("2026-11-30T12:00:00Z")
-
-    @Test fun vetoWithoutAPolicyFailsClosedAndSaysWhy() {
-        val v = PolicyTunnelVeto { null }.check("example.com", soon)
-        assertTrue(v.block)
-        assertEquals(ReasonCode.BlockedServiceUnavailable, v.reason)
-        assertNull(v.policyVersion)
-    }
-
-    @Test fun vetoBlocksDomainLevelBlocksIncludingSubdomains() {
-        val e = engine(TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("n", "noa", "bad.com", "block")))), NOA)
-        val veto = PolicyTunnelVeto { e }
-        assertTrue(veto.check("bad.com", soon).block)
-        assertTrue(veto.check("cdn.bad.com", soon).block)
-        assertEquals(5, veto.check("bad.com", soon).policyVersion)
-        assertTrue(!veto.check("fine.com", soon).block)
-    }
-
-    @Test fun vetoNeverOpensAndDoesNotCountTheAllowlistDefaultAsAVeto() {
-        // yoav is in allowlist mode: an unknown host is blocked by default, which is the other filter's job, not a veto.
-        val e = engine(TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("y", "yoav", "bad.com", "block")))), YOAV)
-        val veto = PolicyTunnelVeto { e }
-        val unknown = veto.check("unknown.example", soon)
-        assertTrue(!unknown.block)
-        assertEquals(ReasonCode.BlockedNotInAllowlist, unknown.reason)
-        assertTrue(veto.check("bad.com", soon).block)
-    }
-
-    @Test fun vetoFollowsTheCurrentPolicyEachCall() {
-        var current: ChildPolicyEngine? = engine(TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("n", "noa", "bad.com", "block")))), NOA)
-        val veto = PolicyTunnelVeto { current }
-        assertTrue(veto.check("bad.com", soon).block)
-        current = engine(TestBundles.snapshot(), NOA)
-        assertTrue(!veto.check("bad.com", soon).block)
+    @Test fun whatChromeCannotEnforceIsReportedOnceWithIdsAndNoUrls() {
+        val lines = mutableListOf<String>()
+        val e = ChildEnforcer(NOA, ChildPolicyStore(file), sink, CompilerChromePolicySource(TestBundles.urls()), TestBundles.idn, clock, onUnenforced = { lines += it })
+        e.start()
+        val snap = TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("rx-9", "noa", "^https://hidden-host\\.example/", "block", type = "regex"))))
+        e.take(json(snap))
+        e.take(json(snap))
+        e.refresh()
+        assertEquals(1, lines.size, lines.toString())
+        assertTrue("rx-9" in lines.single() && "hidden-host" !in lines.single(), lines.single())
     }
 }
