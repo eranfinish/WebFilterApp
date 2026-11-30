@@ -79,7 +79,7 @@ public sealed class MemberDetailViewModelTests
 
         Assert.Equal("יואב", vm.Profile!.DisplayName);
         Assert.Equal(["Microsoft.MinecraftUWP", "minecraft.exe"], vm.Apps.Select(a => a.Name));
-        Assert.Equal(["אפליקציה מהחנות", "תוכנה (נתיב)"], vm.Apps.Select(a => a.MatchText));
+        Assert.Equal(["אפליקציה (שם חבילה)", "תוכנה (נתיב)"], vm.Apps.Select(a => a.MatchText));
         Assert.Equal(["GamerX (sim) (@gamerx-sim)"], vm.Channels.Select(c => c.Name));
         Assert.False(vm.Channels[0].IsAllow);
         Assert.Equal(["block", "block"], vm.Categories!.Items.Where(c => c.Name is "social" or "gaming").Select(c => c.Choice));

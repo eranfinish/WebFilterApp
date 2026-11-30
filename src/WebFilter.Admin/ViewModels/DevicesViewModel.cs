@@ -223,6 +223,12 @@ public sealed partial class DeviceItemViewModel(string id) : ObservableObject
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _isRevoked;
 
+    /// <summary>"What is enforced on this device": the capabilities it reported, or everything for a device that reports none (a Windows agent).</summary>
+    [ObservableProperty] private string _enforcedText = "";
+
+    /// <summary>The capabilities this device does not enforce, or null when it enforces all of them.</summary>
+    [ObservableProperty] private string? _notEnforcedText;
+
     /// <summary>Heard from within <see cref="DevicesViewModel.OnlineWindow"/>, and not revoked.</summary>
     [ObservableProperty] private bool _isOnline;
 
@@ -234,10 +240,28 @@ public sealed partial class DeviceItemViewModel(string id) : ObservableObject
         PairedText = context.FormatDate(device.PairedAt);
         LastSeenText = LastSeen(device.LastSeenAt, now, context);
         IsRevoked = device.Revoked;
+        var capabilities = context.Settings?.Devices.FirstOrDefault(d => d.Id == device.Id)?.Capabilities;
+        EnforcedText = Enforced(capabilities);
+        NotEnforcedText = NotEnforced(capabilities);
         IsOnline = !device.Revoked && device.LastSeenAt is { } seen && now - seen < DevicesViewModel.OnlineWindow;
         StatusText = !device.Revoked ? Strings.Device_Active
             : device.RevokedReason == UnregisterRequest.Uninstall ? Strings.Device_Uninstalled
             : Strings.Device_Revoked;
+    }
+
+    /// <summary>A device that reported nothing enforces everything a Windows agent does (Capabilities absent).</summary>
+    internal static string Enforced(IReadOnlyList<string>? capabilities)
+    {
+        if (capabilities is null) return Strings.Devices_EnforcedAll;
+        var names = DeviceCapabilities.All.Where(capabilities.Contains).Select(c => Texts.Code("Capability_", c)).ToList();
+        return names.Count == 0 ? Strings.Devices_EnforcedNothing : string.Join(", ", names);
+    }
+
+    internal static string? NotEnforced(IReadOnlyList<string>? capabilities)
+    {
+        if (capabilities is null) return null;
+        var names = DeviceCapabilities.All.Where(c => !capabilities.Contains(c)).Select(c => Texts.Code("Capability_", c)).ToList();
+        return names.Count == 0 ? null : string.Join(", ", names);
     }
 
     /// <summary>"N minutes ago" within the hour, "N hours ago" within the day, otherwise the date and time.</summary>
@@ -292,18 +316,23 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
 
     /// <summary>As the hub formats it (XXXX-XXXX-XXXX), which is what the pair command takes.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PairCommandText))]
+    [NotifyPropertyChangedFor(nameof(PairCommandText), nameof(QrText))]
     private string _code = "";
 
+    /// <summary>The hub computer's name, as the pairing QR shows it to the new device.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PairCommandText), nameof(PortText))]
+    [NotifyPropertyChangedFor(nameof(QrText))]
+    private string? _hubName;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PairCommandText), nameof(PortText), nameof(QrText))]
     private int _port;
 
     /// <summary>This hub's IPv4 addresses; the parent picks the one on the home network (the first by default).</summary>
     public ObservableCollection<string> Addresses { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PairCommandText))]
+    [NotifyPropertyChangedFor(nameof(PairCommandText), nameof(QrText))]
     [NotifyCanExecuteChangedFor(nameof(CopyCommand))]
     private string? _selectedAddress;
 
@@ -325,6 +354,12 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
     public bool HasSeveralAddresses => Addresses.Count > 1;
 
     public string PortText => Port.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// What the pairing QR encodes (<see cref="PairingUri"/>): every usable address of this hub, the chosen one first. Null
+    /// without a usable address. The QR image itself needs a QR library, which the solution does not reference yet.
+    /// </summary>
+    public string? QrText => PairingUri.Build(Addresses, SelectedAddress, HubName, Port, Code);
 
     /// <summary>The command to run on the other computer for the selected address; null when the hub reported no address.</summary>
     public string? PairCommandText => SelectedAddress is { } address ? BuildCommand(address, Port, Code) : null;
@@ -354,6 +389,7 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
     {
         var picked = SelectedAddress;
         Code = result.Code;
+        HubName = result.HubName;
         Port = result.Port;
         _expiresAt = result.ExpiresAt;
         Addresses.Clear();
@@ -361,6 +397,7 @@ public sealed partial class PairingViewModel : ObservableObject, IDisposable
         SelectedAddress = picked is not null && Addresses.Contains(picked) ? picked : Addresses.FirstOrDefault();
         OnPropertyChanged(nameof(HasAddresses));
         OnPropertyChanged(nameof(HasSeveralAddresses));
+        OnPropertyChanged(nameof(QrText));
         CopyMessage = null;
         CopyFailed = false;
         IsExpired = false;

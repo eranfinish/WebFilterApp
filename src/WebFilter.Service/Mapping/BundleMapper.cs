@@ -13,7 +13,7 @@ public static class BundleMapper
         TimeZone = ZoneId(config.TimeZone),
         Members = config.Members.Select(m => new MemberDto(m.Id, m.DisplayName, Lower(m.Role), m.Age, Lower(m.FilterMode), Lower(m.YouTubeMode),
             m.BlockImageSearch, m.JumpGuard, m.BlockYouTubeShorts, m.LogSearches, m.BlockAds, m.YouTubeChannelSearch)).ToList(),
-        Devices = config.Devices.Select(d => new DeviceDto(d.Id, d.Os, d.Role, d.Accounts.Select(a => new AccountDto(a.AccountId, a.Name, a.MemberId, a.IsAdmin, a.Guest)).ToList())).ToList(),
+        Devices = config.Devices.Select(d => new DeviceDto(d.Id, d.Os, d.Role, d.Accounts.Select(a => new AccountDto(a.AccountId, a.Name, a.MemberId, a.IsAdmin, a.Guest)).ToList(), d.Capabilities)).ToList(),
         Categories = config.Categories.ToDictionary(kv => kv.Key, kv => kv.Value),
         MemberCategories = config.MemberCategories.Select(c => new MemberCategoryDto(c.MemberId, c.Category, Lower(c.Action))).ToList(),
         Rules = config.Rules.Select(r => new RuleDto(r.Id, r.MemberId, r.Pattern, Lower(r.Type), Lower(r.Action), r.AlwaysAllowed, r.ExpiresAt)).ToList(),
@@ -42,7 +42,7 @@ public static class BundleMapper
             Members = (bundle.Members ?? []).Select(m => new FamilyMember(m.Id, m.DisplayName, Parse<Role>(m.Role), m.Age, Parse<FilterMode>(m.FilterMode), Parse<YouTubeMode>(m.YouTubeMode),
                 m.BlockImageSearch, m.JumpGuard, m.BlockYouTubeShorts, m.LogSearches, m.BlockAds, m.YouTubeChannelSearch)).ToList(),
             Devices = (bundle.Devices ?? []).Select(d => new Device(d.Id, d.Os, d.Role, (d.Accounts ?? [])
-                .Select(a => new DeviceAccount(a.AccountId, a.Name, a.Member, a.IsAdmin, a.Guest && a.Member is null)).ToList())).ToList(),
+                .Select(a => new DeviceAccount(a.AccountId, a.Name, a.Member, a.IsAdmin, a.Guest && a.Member is null)).ToList(), DeviceCapabilities.Normalize(d.Capabilities))).ToList(),
             MemberCategories = (bundle.MemberCategories ?? []).Select(c => new MemberCategory(c.Member, c.Category, Parse<RuleAction>(c.Action))).ToList(),
             Rules = (bundle.Rules ?? []).Select(r => new Rule(r.Id, r.Member, r.Pattern, Parse<PatternType>(r.Type), Parse<RuleAction>(r.Action), r.AlwaysAllowed, r.ExpiresAt)).ToList(),
             Schedules = (bundle.Schedules ?? []).Select(s => new Schedule(s.Member, DaySet(s.Days ?? []), Minutes(s.Start), Minutes(s.End))).ToList(),

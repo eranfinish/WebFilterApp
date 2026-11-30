@@ -1055,7 +1055,7 @@ The computer keeps enforcing the last settings it received but stops getting upd
     <value>Program (path)</value>
   </data>
   <data name="AppMatch_package" xml:space="preserve">
-    <value>Store app</value>
+    <value>App (package name)</value>
   </data>
   <data name="CategoryChoice_default" xml:space="preserve">
     <value>As the filtering says</value>
@@ -1139,7 +1139,7 @@ The computer keeps enforcing the last settings it received but stops getting upd
     <value>The path must end with the program file (.exe).</value>
   </data>
   <data name="Validation_AppPackageForm" xml:space="preserve">
-    <value>Enter the app's package family name, e.g. Microsoft.MinecraftUWP_8wekyb3d8bbwe.</value>
+    <value>Enter the app's package name: on Windows its package family name, e.g. Microsoft.MinecraftUWP_8wekyb3d8bbwe; on Android the lowercase package name, e.g. com.mojang.minecraftpe.</value>
   </data>
   <data name="Validation_ChannelId" xml:space="preserve">
     <value>This is not a channel id. A channel id is UC followed by 22 characters.</value>
@@ -1773,5 +1773,65 @@ Do this only for your home network. On a café, hotel or work network it is safe
   </data>
   <data name="AutoBackup_Error_Write" xml:space="preserve">
     <value>A backup could not be saved in that folder: {0}</value>
+  </data>
+  <data name="Capability_urlDomain" xml:space="preserve">
+    <value>Blocking by domain</value>
+  </data>
+  <data name="Capability_urlPath" xml:space="preserve">
+    <value>Blocking by page path</value>
+  </data>
+  <data name="Capability_urlRegex" xml:space="preserve">
+    <value>Advanced rules (regular expressions)</value>
+  </data>
+  <data name="Capability_youtubeRestricted" xml:space="preserve">
+    <value>YouTube restricted mode</value>
+  </data>
+  <data name="Capability_youtubeChannels" xml:space="preserve">
+    <value>Approved YouTube channels</value>
+  </data>
+  <data name="Capability_youtubeChannelSearch" xml:space="preserve">
+    <value>YouTube channel search</value>
+  </data>
+  <data name="Capability_imageSearch" xml:space="preserve">
+    <value>Image search blocking</value>
+  </data>
+  <data name="Capability_aiMode" xml:space="preserve">
+    <value>Google AI Mode blocking</value>
+  </data>
+  <data name="Capability_jumpGuard" xml:space="preserve">
+    <value>Protection from jumping between sites</value>
+  </data>
+  <data name="Capability_ads" xml:space="preserve">
+    <value>Ad blocking</value>
+  </data>
+  <data name="Capability_searchLog" xml:space="preserve">
+    <value>Search log</value>
+  </data>
+  <data name="Capability_appAllowlist" xml:space="preserve">
+    <value>Approved apps</value>
+  </data>
+  <data name="Capability_appNetwork" xml:space="preserve">
+    <value>Network blocking per app</value>
+  </data>
+  <data name="Capability_screenTime" xml:space="preserve">
+    <value>Screen time</value>
+  </data>
+  <data name="Capability_browsingTime" xml:space="preserve">
+    <value>Browsing time</value>
+  </data>
+  <data name="Devices_Enforced" xml:space="preserve">
+    <value>What is enforced on this device</value>
+  </data>
+  <data name="Devices_NotEnforced" xml:space="preserve">
+    <value>Not enforced</value>
+  </data>
+  <data name="Devices_EnforcedAll" xml:space="preserve">
+    <value>Everything, as on a Windows computer</value>
+  </data>
+  <data name="Devices_EnforcedNothing" xml:space="preserve">
+    <value>Nothing</value>
+  </data>
+  <data name="AdminChange_capabilities_updated" xml:space="preserve">
+    <value>A device reported what it enforces</value>
   </data>
 </root>

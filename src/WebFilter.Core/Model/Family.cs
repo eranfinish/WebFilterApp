@@ -85,7 +85,11 @@ public sealed record BaselineProtection(bool BlockAdult = true, bool JumpGuard =
 /// </param>
 public sealed record DeviceAccount(string AccountId, string Name, string? MemberId, bool IsAdmin, bool Guest = false);
 
-public sealed record Device(string Id, string Os, string Role, IReadOnlyList<DeviceAccount> Accounts);
+/// <param name="Capabilities">
+/// What the device enforces, as it reported (the closed list is <c>Contracts.Hub.DeviceCapabilities</c>). Null: not
+/// reported, which is every Windows agent and means everything a Windows agent enforces.
+/// </param>
+public sealed record Device(string Id, string Os, string Role, IReadOnlyList<DeviceAccount> Accounts, IReadOnlyList<string>? Capabilities = null);
 
 /// <summary>A URL rule. <see cref="MemberId"/> null = global. <see cref="ExpiresAt"/> is exclusive.</summary>
 public sealed record Rule(

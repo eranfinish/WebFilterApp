@@ -70,18 +70,18 @@ Android נמצא היום מחוץ ל-MVP (MVP-PLAN §2.3). אישור התוכ�
 - **צימוד:** אותו פרוטוקול בדיוק.
   - מפתח P-256 ב-AndroidKeyStore.
   - CSR דרך BouncyCastle.
-  - ההוכחה = `HMAC(code, CSR ‖ SHA-256(תעודת השרת))`. **התעודה היא העלה של TLS, לא ה-CA**, כמו שהקוד ב-`HubLink.cs` עושה. ההערה ב-`HubApi.cs` שגויה, ומתקנים אותה.
+  - ההוכחה = `HMAC(code, CSR ‖ SHA-256(תעודת השרת))`. **התעודה היא העלה של TLS, לא ה-CA**, כמו שהקוד ב-`HubLink.cs` עושה. ההערה ב-`HubApi.cs` הייתה שגויה (✓ תוקנה).
   - TrustManager שמצמיד את ה-CA של מחשב ההורים, ו-HostnameVerifier שמקבל כל תעודה שנחתמה ע"י ה-CA הזה.
   - OkHttp ל-HTTPS ול-SSE.
 
 ### 5. שינויים במחשב ההורים (מינימליים)
-1. **Contracts:** שדה אופציונלי `Capabilities: string[]` ב-`UploadDto` וב-`DeviceDto` (`src/WebFilter.Contracts/Hub/HubApi.cs`, `FamilyBundle.cs`).
+1. **✓ בוצע (android/a4-hub) — Contracts:** שדה אופציונלי `Capabilities: string[]` ב-`UploadDto` וב-`DeviceDto` (`src/WebFilter.Contracts/Hub/HubApi.cs`, `FamilyBundle.cs`).
    - מכשיר בלי השדה נחשב לבעל כל יכולות ה-Windows.
    - רשימה סגורה: `urlDomain`, `urlPath`, `urlRegex`, `youtubeRestricted`, `youtubeChannels`, `youtubeChannelSearch`, `imageSearch`, `aiMode`, `jumpGuard`, `ads`, `searchLog`, `appAllowlist`, `appNetwork`, `screenTime`, `browsingTime`.
    - מתנהלת כמו קודי הסיבה (כלל 8): קוד, סכמה, תוכנית ותרחישים משתנים יחד.
-2. **מסך "מכשירים":** מערכת ההפעלה של המכשיר ומה נאכף בו בפועל. מחרוזות חדשות ב-`Strings.resx`/`Strings.en.resx`/`Strings.Designer.cs`.
-3. **אפליקציות מאושרות:** שדה "שם חבילה" עם ולידציה ב-`RuleValidator`/`SettingsValidator`.
-4. **מסך הצימוד:** קוד QR ליד הקוד: `webfilter://pair?h=<ip1>,<ip2>,<שם>&p=47800&c=<קוד>`. הטאבלט סורק אותו עם ZXing (בלי Play Services), והקלדה ידנית נשארת.
+2. **✓ בוצע — מסך "מכשירים":** מערכת ההפעלה של המכשיר ומה נאכף בו בפועל. מחרוזות חדשות ב-`Strings.resx`/`Strings.en.resx`/`Strings.Designer.cs`.
+3. **✓ בוצע — אפליקציות מאושרות:** שדה "שם חבילה" עם ולידציה ב-`RuleValidator`/`SettingsValidator`.
+4. **חלקי — מסך הצימוד:** (הטקסט של ה-QR ו-`PairingViewModel.QrText` מוכנים ונבדקים; תמונת ה-QR עצמה מחכה להחלטה על ספרייה, כי אין כרגע ספריית QR בפתרון) קוד QR ליד הקוד: `webfilter://pair?h=<ip1>,<ip2>,<שם>&p=47800&c=<קוד>`. הטאבלט סורק אותו עם ZXing (בלי Play Services), והקלדה ידנית נשארת.
 5. **השגת מחשב ההורים:** הסוכן שומר את כל הכתובות שהגיעו ב-QR ומנסה אותן לפי הסדר. אפשר להוסיף פרסום `_webfilter._tcp` ממחשב ההורים, וגילוי ב-`NsdManager`, אם יתברר שצריך.
 
 ### 6. מיקום בריפו וכלים

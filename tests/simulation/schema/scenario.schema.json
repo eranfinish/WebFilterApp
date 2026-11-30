@@ -55,6 +55,26 @@
         ]
       }
     },
+    "capability": {
+      "description": "What a device enforces (a hub/agent wire value, Contracts DeviceCapabilities.All; ANDROID-PLAN section 5). A device that reports none enforces everything a Windows agent does. Closed list like the reason codes: code, schema, plan and scenarios change together.",
+      "enum": [
+          "urlDomain",
+          "urlPath",
+          "urlRegex",
+          "youtubeRestricted",
+          "youtubeChannels",
+          "youtubeChannelSearch",
+          "imageSearch",
+          "aiMode",
+          "jumpGuard",
+          "ads",
+          "searchLog",
+          "appAllowlist",
+          "appNetwork",
+          "screenTime",
+          "browsingTime"
+      ]
+    },
     "platforms": {
       "type": "array",
       "minItems": 1,
@@ -270,6 +290,14 @@
           "items": {
             "$ref": "#/$defs/account"
           }
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/capability"
+          },
+          "description": "What the device enforces. Absent = everything a Windows agent enforces."
         }
       }
     },

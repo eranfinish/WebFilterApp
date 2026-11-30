@@ -35,6 +35,7 @@
 
     <DataTemplate x:Key="DeviceRow" DataType="{x:Type vm:DeviceItemViewModel}">
       <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+        <StackPanel>
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition SharedSizeGroup="Name" Width="Auto" />
@@ -71,6 +72,17 @@
                   Command="{Binding DataContext.RevokeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                   Visibility="{Binding IsRevoked, Converter={StaticResource InverseBoolToVisibility}}" />
         </Grid>
+        <!-- What the device really enforces: all of it for a Windows agent, the reported capabilities for any other. -->
+        <StackPanel Margin="16,0,16,8">
+          <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SubtleTextBrush}">
+            <Run Text="{x:Static res:Strings.Devices_Enforced}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding EnforcedText, Mode=OneWay}" />
+          </TextBlock>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SubtleTextBrush}"
+                     Visibility="{Binding NotEnforcedText, Converter={StaticResource HasValueToVisibility}}">
+            <Run Text="{x:Static res:Strings.Devices_NotEnforced}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding NotEnforcedText, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+        </StackPanel>
       </Border>
     </DataTemplate>
 

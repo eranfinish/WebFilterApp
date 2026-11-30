@@ -162,7 +162,8 @@ public sealed record SetClock(DateTimeOffset Now) : AdminMessage;
 public sealed record CreatePairingCode : AdminMessage;
 
 /// <param name="Addresses">This hub's IPv4 addresses on its networks, to type on the new computer together with <paramref name="Port"/>.</param>
-public sealed record PairingCodeResult(string Code, DateTimeOffset ExpiresAt, int Port, IReadOnlyList<string> Addresses) : AdminMessage;
+/// <param name="HubName">This hub computer's name, shown on the device that pairs (the pairing QR's name entry); absent from an older service.</param>
+public sealed record PairingCodeResult(string Code, DateTimeOffset ExpiresAt, int Port, IReadOnlyList<string> Addresses, string? HubName = null) : AdminMessage;
 
 public sealed record GetDevices : AdminMessage;
 
