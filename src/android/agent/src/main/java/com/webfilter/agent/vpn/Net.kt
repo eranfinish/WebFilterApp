@@ -109,6 +109,6 @@ data class ForwarderConfig(
     val tcpClosingMs: Long = 30_000,
     val udpIdleMs: Long = 30_000,
     val dnsIdleMs: Long = 5_000,
-    val maxTcpFlows: Int = 1024,
+    val maxTcpFlows: Int = 512,
     val maxUdpFlows: Int = 512,
 )

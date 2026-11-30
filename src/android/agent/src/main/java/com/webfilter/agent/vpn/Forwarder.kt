@@ -241,13 +241,13 @@ class Forwarder(
         var clientWindow = 65535
 
         // client -> server: bytes accepted from the app, not yet written upstream (and the held ClientHello)
-        val toServer = ByteArray(RCV_CAP)
+        var toServer = EMPTY // allocated on the first client byte: many flows are reset or empty
         var toServerLen = 0
         var clientFin = false
         var shutdownSent = false
 
         // server -> client: ring of bytes from sndUna on
-        val sendBuf = ByteArray(SEND_CAP)
+        var sendBuf = EMPTY // allocated on the first upstream byte
         var sendHead = 0
         var sendLen = 0
         var upstreamEof = false
@@ -335,6 +335,7 @@ class Forwarder(
             if (n < 0) {
                 upstreamEof = true
             } else if (n > 0) {
+                if (sendBuf.isEmpty()) sendBuf = ByteArray(SEND_CAP)
                 var w = (sendHead + sendLen) % SEND_CAP
                 var left = n
                 var src = 0
@@ -368,6 +369,7 @@ class Forwarder(
                 off += d; n -= d
                 val accept = minOf(n, RCV_CAP - toServerLen)
                 if (accept > 0) {
+                    if (toServer.isEmpty()) toServer = ByteArray(RCV_CAP)
                     System.arraycopy(ip.buf, off, toServer, toServerLen, accept)
                     toServerLen += accept
                     rcvNxt += accept
@@ -605,8 +607,9 @@ class Forwarder(
 
     companion object {
         const val TICK_MS = 200L
-        const val RCV_CAP = 65535
-        const val SEND_CAP = 65536
+        const val RCV_CAP = 32768
+        const val SEND_CAP = 32768
+        private val EMPTY = ByteArray(0)
         const val INITIAL_RTO_MS = 600L
         const val MAX_RTO_MS = 8000L
         const val MAX_RETRIES = 8
