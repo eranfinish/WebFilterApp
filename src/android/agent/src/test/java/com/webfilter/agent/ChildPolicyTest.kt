@@ -44,7 +44,7 @@ class ChildPolicyTest {
         assertEquals(setOf("g1", "n1"), bundle.rules.map { it.id }.toSet())
         assertEquals(listOf("noa"), bundle.memberCategories.map { it.member })
         // only the categories its member uses, plus the baseline's adult list
-        assertEquals(setOf("social", "adult"), bundle.categories.keys)
+        assertEquals(setOf("social", "adult", "educational"), bundle.categories.keys)
         assertEquals(setOf("noa"), p.snapshot.runtime.keys)
         assertEquals(listOf("noa"), p.snapshot.usage.map { it.member })
         assertNull(p.snapshot.decisions)

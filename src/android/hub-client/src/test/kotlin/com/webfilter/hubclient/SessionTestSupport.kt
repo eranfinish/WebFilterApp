@@ -17,6 +17,10 @@ class RecordingDelegate : HubSyncDelegate {
     @Volatile var nextUpload: PendingUpload? = null
     @Volatile var failSnapshots = false
 
+    @Volatile var capabilitiesToReport: List<String>? = null
+
+    override fun capabilities(): List<String>? = capabilitiesToReport
+
     override fun takeUpload(): PendingUpload = nextUpload.also { nextUpload = null } ?: PendingUpload()
     override fun requeue(upload: PendingUpload) {
         requeued += upload

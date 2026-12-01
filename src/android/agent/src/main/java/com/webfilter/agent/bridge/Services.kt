@@ -87,7 +87,7 @@ class ParentBridgeService : Service() {
                 return true
             }
             data.enforceInterface(Bridge.DESCRIPTOR)
-            val host = SyncHost.get(applicationContext)
+            val host = SyncHost.get(applicationContext).also { it.ensureStarted() } // idempotent: the first pull after a process start loads the stored snapshot
             when (code) {
                 Bridge.PARENT_GET_POLICY -> {
                     val index = data.readInt()
@@ -152,8 +152,11 @@ class AndroidChildChannel(private val context: Context) : ChildChannel {
     }
 
     override fun push(child: UserEntry, policyJson: String): Boolean {
-        val target = handle(child.userId) ?: return false
-        val conn = CrossUserConnection.open(context, ChildBridgeService::class.java, target) ?: return false
+        val started = System.currentTimeMillis()
+        val target = handle(child.userId) ?: return false.also { Log.i(TAG, "push to child ${child.userId}: not a bind target") }
+        val conn = CrossUserConnection.open(context, ChildBridgeService::class.java, target)
+            ?: return false.also { Log.i(TAG, "push to child ${child.userId}: bind failed after ${System.currentTimeMillis() - started} ms") }
+        Log.i(TAG, "push to child ${child.userId}: bound after ${System.currentTimeMillis() - started} ms")
         val chunks = PolicyChunker.split(policyJson)
         return conn.use {
             var status = BridgeStatus.OK

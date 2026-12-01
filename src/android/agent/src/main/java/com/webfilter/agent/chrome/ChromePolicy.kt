@@ -1,23 +1,31 @@
 package com.webfilter.agent.chrome
 
 import com.webfilter.agent.child.ChildPolicyEngine
-import com.webfilter.core.model.BaselineProtection
+import com.webfilter.core.chrome.ChromeCompilation
+import com.webfilter.core.chrome.ChromeEnforcement
+import com.webfilter.core.chrome.ChromeFindingReason
+import com.webfilter.core.chrome.ChromePolicyCompiler
+import com.webfilter.core.chrome.ChromePolicySet
+import com.webfilter.core.model.CategoryDomain
+import com.webfilter.core.model.EffectiveUrlPolicy
+import com.webfilter.core.model.FamilyConfig
 import com.webfilter.core.model.FilterMode
-import com.webfilter.core.model.PatternType
+import com.webfilter.core.model.Role
 import com.webfilter.core.model.RuleAction
-import com.webfilter.core.urls.HostKind
+import com.webfilter.core.model.YouTubeMode
+import com.webfilter.core.time.TimeState
 import com.webfilter.core.urls.UrlNormalizer
 import java.time.Instant
 
-/**
- * Chrome's managed configuration for one child, as policy name to value (Boolean, Int, String, or a list of Strings).
- *
- * SWAP POINT: `com.webfilter.core.chrome.ChromePolicyCompiler` (written in :core in parallel) replaces
- * [PlaceholderChromePolicySource]. Implement this interface over it (or change [ChromePolicySources.default]) and delete the
- * placeholder; nothing else in :agent depends on how the map is made.
- */
+/** A block rule Chrome does not (fully) enforce. [id] is a rule id, or origin and reason for a fixed part; never a URL or pattern. */
+data class UnenforcedBlock(val id: String, val enforcement: ChromeEnforcement)
+
+/** What the child sets for Chrome, and which blocks Chrome cannot carry (the tunnel's veto may still catch some). */
+class ChromeOutput(val policies: Map<String, Any>, val unenforced: List<UnenforcedBlock> = emptyList())
+
+/** Chrome's managed configuration for one child: policy name to value (Boolean, Int, String, or a list of Strings). */
 fun interface ChromePolicySource {
-    fun compile(engine: ChildPolicyEngine, now: Instant): Map<String, Any>
+    fun compile(engine: ChildPolicyEngine, now: Instant): ChromeOutput
 }
 
 object ChromePolicies {
@@ -57,96 +65,68 @@ object FailClosedChromePolicy {
 }
 
 /**
- * PLACEHOLDER until `ChromePolicyCompiler` lands. It maps only what a URL filter can express by host:
- *  - unlinked account: block `*`, allow the always-allowed global domain rules (mirrors `Decider.unlinkedUrl`);
- *  - restricted member, blocklist mode: block the domain rules and the blocked categories' domains, allow the allow rules
- *    (that is how an approved request reaches Chrome: `HubCore.Approve` adds a `Domain` allow rule with the request's target key
- *    for a whole site, or a `Prefix` allow rule "host/path" for one page, expiring when the parent chose a duration);
- *  - restricted member, allowlist mode: block `*`, allow the domain allow rules and the allowed categories' domains;
- *  - unrestricted member: block the adult category when the family baseline says so;
- *  - paused (parent or local): no URL lists.
- * Known gaps, all for the real compiler: wildcard and regex rules, and prefix rules with a query (a blocked one is NOT blocked
- * here; an allowed one is not opened here); a prefix rule is Chrome's plain path prefix, which also matches "/pathfoo" where the
- * engine stops at a segment boundary; homework mode; time windows and daily limits; built-in blocks (image search, AI mode); YouTube modes;
- * SafeSearch/Restricted; the 1000-entry ceiling (entries beyond it are dropped, which fails open for a blocklist). The
- * [TunnelVeto][com.webfilter.agent.child.TunnelVeto] covers domain-level blocks in the tunnel meanwhile.
+ * `ChromePolicyCompiler` applied to the child's state, in the order of `Decider.url`:
+ *  - unlinked account: the unlinked policy (allowlist mode, YouTube off, only the always-allowed global rules);
+ *  - unrestricted member: only the baseline adult block when the family baseline says so (the compiler writes nothing for them);
+ *  - paused: the fixed policies only (compiled as unrestricted, as the Windows extension does);
+ *  - homework: an allowlist policy of the always-allowed rules and the educational category (the compiler has no homework mode);
+ *  - time-up (daily limit spent or outside the schedule window): the compiler's time-up policy;
+ *  - otherwise the member's policy.
+ * [ChromePolicies.FIXED] is laid over every result last, so DoH off, ECH off and no private tabs can never be dropped.
+ * Gaps: the engine's IP-literal gate and regex blocks are not expressible in Chrome (reported in [ChromeOutput.unenforced]);
+ * a paused member also loses SafeSearch (as on Windows); no local (device) pause is known to the child.
  */
-class PlaceholderChromePolicySource(private val urls: UrlNormalizer = UrlNormalizer()) : ChromePolicySource {
-    class Result(val policies: Map<String, Any>, val notes: List<String>)
-
-    override fun compile(engine: ChildPolicyEngine, now: Instant): Map<String, Any> = compileWithNotes(engine, now).policies
-
-    fun compileWithNotes(engine: ChildPolicyEngine, now: Instant): Result {
+class CompilerChromePolicySource(urls: UrlNormalizer, private val compiler: ChromePolicyCompiler = ChromePolicyCompiler(urls)) : ChromePolicySource {
+    override fun compile(engine: ChildPolicyEngine, now: Instant): ChromeOutput {
         val config = engine.snapshot.config
         val memberId = engine.memberId
-        val notes = mutableListOf<String>()
-        val block = linkedSetOf<String>()
-        val allow = linkedSetOf<String>()
-
-        fun host(pattern: String, ruleId: String): String? {
-            val (h, kind) = urls.tryNormalizeHost(pattern.trim()) ?: run { notes += "rule $ruleId: '$pattern' is not a host"; return null }
-            return if (kind == HostKind.Domain || kind == HostKind.IPv4) h else null.also { notes += "rule $ruleId: IPv6 host skipped" }
+        val runtime = memberId?.let { engine.snapshot.runtime[it] }
+        val compilation: ChromeCompilation? = when {
+            memberId == null -> compiler.compile(engine.unlinkedPolicy(now), Role.Child)
+            !config.member(memberId).isRestricted -> baseline(config, memberId, now)
+            runtime?.isPaused(now) == true -> null
+            runtime?.isInHomework(now) == true -> compiler.compile(homeworkPolicy(config, memberId, now), config.member(memberId).role)
+            engine.timeState(now).let { it == TimeState.Expired || it == TimeState.OutsideWindow } -> compiler.compile(config, memberId, now, timeUp = true)
+            else -> compiler.compile(config, memberId, now)
         }
-
-        /** A prefix rule "host/path" (what a page-scope approval creates) as a Chrome filter: host and path prefix, nothing else. */
-        fun prefix(pattern: String, ruleId: String): String? {
-            val text = pattern.trim()
-            val slash = text.indexOf('/')
-            val hostPart = if (slash < 0) text else text.substring(0, slash)
-            val path = if (slash < 0) "" else text.substring(slash)
-            if (path.any { it == '?' || it == '#' || it == '*' || it == ' ' }) { notes += "rule $ruleId: prefix with query or wildcard not mapped"; return null }
-            val h = host(hostPart, ruleId) ?: return null
-            return h + path
-        }
-
-        fun categoryDomains(category: String, action: RuleAction) {
-            val target = if (action == RuleAction.Block) block else allow
-            config.categories[category]?.forEach { d -> host(d, "category:$category")?.let { target += it } }
-        }
-
-        val paused = memberId != null && engine.snapshot.runtime[memberId]?.isPaused(now) == true
-        if (memberId == null) {
-            // Unlinked non-admin account: only the always-allowed global rules open (Decider.unlinkedUrl).
-            block += "*"
-            config.rules.filter { it.memberId == null && it.alwaysAllowed && it.isActiveAt(now) && it.action == RuleAction.Allow }.forEach { r ->
-                if (r.type == PatternType.Domain) host(r.pattern, r.id)?.let { allow += it } else notes += "rule ${r.id}: ${r.type} not mapped"
-            }
-        } else if (!paused) {
-            val member = config.member(memberId)
-            if (!member.isRestricted) {
-                if (config.baseline.blockAdult) categoryDomains(BaselineProtection.ADULT_CATEGORY, RuleAction.Block)
-            } else {
-                val rules = config.rules.filter { (it.memberId == null || it.memberId == memberId) && it.isActiveAt(now) }
-                for (r in rules) {
-                    val h = when (r.type) {
-                        PatternType.Domain -> host(r.pattern, r.id)
-                        PatternType.Prefix -> prefix(r.pattern, r.id)
-                        else -> { notes += "rule ${r.id}: ${r.type} not mapped"; null }
-                    } ?: continue
-                    if (r.action == RuleAction.Block) block += h else allow += h
-                }
-                for (mc in config.memberCategories.filter { it.memberId == memberId }) categoryDomains(mc.category, mc.action)
-                if (member.filterMode == FilterMode.Allowlist) {
-                    block.clear()
-                    block += "*"
-                }
-            }
-        }
-
-        val policies = LinkedHashMap<String, Any>(ChromePolicies.FIXED)
-        if (block.isNotEmpty()) policies[ChromePolicies.URL_BLOCKLIST] = capped(block, ChromePolicies.URL_BLOCKLIST, notes)
-        if (allow.isNotEmpty() && block.isNotEmpty()) policies[ChromePolicies.URL_ALLOWLIST] = capped(allow, ChromePolicies.URL_ALLOWLIST, notes)
-        return Result(policies, notes)
+        if (compilation == null) return ChromeOutput(LinkedHashMap(ChromePolicies.FIXED))
+        val policies = LinkedHashMap<String, Any>(compilation.policies.toRestrictions())
+        policies.putAll(ChromePolicies.FIXED)
+        val unenforced = compilation.findings
+            .filter { it.action != RuleAction.Allow && (it.enforcement == ChromeEnforcement.NotEnforceable || it.enforcement == ChromeEnforcement.Partial) }
+            .map { UnenforcedBlock(it.ruleId ?: "${it.origin}:${it.reason}", it.enforcement) }
+        return ChromeOutput(policies, unenforced)
     }
 
-    private fun capped(entries: Set<String>, name: String, notes: MutableList<String>): List<String> {
-        if (entries.size > ChromePolicies.MAX_LIST_ENTRIES) notes += "$name: ${entries.size} entries, only ${ChromePolicies.MAX_LIST_ENTRIES} kept"
-        // "*" first: it must survive the cut.
-        return entries.sortedBy { it != "*" }.take(ChromePolicies.MAX_LIST_ENTRIES)
+    /** An unrestricted member: the family's adult category blocked above nothing but the parents' allow rules (`Decider.baseline`). */
+    private fun baseline(config: FamilyConfig, memberId: String, now: Instant): ChromeCompilation? {
+        if (!config.baseline.blockAdult) return null
+        val base = EffectiveUrlPolicy.forBaseline(config, memberId, now)
+        if (base.categoryDomains.isEmpty()) return null
+        // Compiled as an ordinary blocklist policy (the compiler writes nothing for a baseline one); only the URL lists are kept.
+        val asBlocklist = EffectiveUrlPolicy(base.memberId, FilterMode.Blocklist, YouTubeMode.Unrestricted, base.memberRules, base.globalRules, base.categoryDomains)
+        val c = compiler.compile(asBlocklist, Role.Adult)
+        val p = c.policies
+        return ChromeCompilation(
+            ChromePolicySet(true, p.urlBlocklist, p.urlAllowlist),
+            c.findings.filter { it.reason != ChromeFindingReason.IpLiteralGateNotExpressible },
+        )
+    }
+
+    /** `Decider.homework`: always-allowed rules and the educational category open, everything else (YouTube included) is blocked. */
+    private fun homeworkPolicy(config: FamilyConfig, memberId: String, now: Instant): EffectiveUrlPolicy {
+        val normal = EffectiveUrlPolicy.forMember(config, memberId, now)
+        val edu = config.categories[FamilyConfig.EDUCATIONAL_CATEGORY].orEmpty().map { CategoryDomain(it, RuleAction.Allow, FamilyConfig.EDUCATIONAL_CATEGORY) }
+        return EffectiveUrlPolicy(
+            memberId, FilterMode.Allowlist, YouTubeMode.Off,
+            normal.memberRules.filter { it.alwaysAllowed && it.action == RuleAction.Allow },
+            normal.globalRules.filter { it.alwaysAllowed && it.action == RuleAction.Allow },
+            edu, normal.builtinBlocks,
+        )
     }
 }
 
 object ChromePolicySources {
-    /** The source the app uses. The one place to point at `ChromePolicyCompiler` (see [ChromePolicySource]). */
-    fun default(urls: UrlNormalizer): ChromePolicySource = PlaceholderChromePolicySource(urls)
+    /** The source the app uses. */
+    fun default(urls: UrlNormalizer): ChromePolicySource = CompilerChromePolicySource(urls)
 }

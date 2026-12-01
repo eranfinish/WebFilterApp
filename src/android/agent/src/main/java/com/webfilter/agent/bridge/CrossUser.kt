@@ -94,7 +94,8 @@ class CallerInfo(val uid: Int, val packages: List<String>) {
     companion object {
         fun current(context: Context): CallerInfo {
             val uid = Binder.getCallingUid()
-            val pkgs = context.packageManager.getPackagesForUid(uid)?.toList() ?: emptyList()
+            // Across users the platform refuses this lookup without INTERACT_ACROSS_USERS (seen on API 31): the app id is the identity.
+            val pkgs = try { context.packageManager.getPackagesForUid(uid)?.toList() ?: emptyList() } catch (e: SecurityException) { emptyList() }
             return CallerInfo(uid, pkgs)
         }
     }

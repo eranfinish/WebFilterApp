@@ -11,6 +11,7 @@ import com.webfilter.agent.chrome.ChromeApplier
 import com.webfilter.agent.chrome.ChromePolicySources
 import com.webfilter.agent.engine.AndroidIcuIdnMapper
 import com.webfilter.agent.model.AccountId
+import com.webfilter.agent.vpn.TunnelVpnService
 import com.webfilter.core.urls.UrlNormalizer
 import java.io.File
 import java.time.Duration
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit
  */
 object ChildRuntime {
     private const val PULL_EVERY_MINUTES = 5L
+    private const val TIME_RULES_TICK_SECONDS = 60L
     private val RETRY_DELAYS_SECONDS = listOf(3L, 10L, 30L)
 
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "wf-child").apply { isDaemon = true } }
@@ -49,13 +51,9 @@ object ChildRuntime {
         sink = ChromeApplier(context.applicationContext),
         source = ChromePolicySources.default(urlNormalizer()),
         idn = AndroidIcuIdnMapper(),
+        onUnenforced = { Log.i(TAG, it) },
     ).also { instance = it }
 
-    /** The hook the tunnel calls for the parent's veto in this user. */
-    fun veto(context: Context): TunnelVeto {
-        val e = enforcer(context)
-        return PolicyTunnelVeto { e.engine }
-    }
 
     /** Idempotent; returns at once (the work runs on the child's worker thread). */
     fun start(context: Context) {
@@ -63,7 +61,7 @@ object ChildRuntime {
         worker.execute {
             try {
                 val e = enforcer(app)
-                scheduleRefresh(app, e.start())
+                afterApply(app, e.start())
                 synchronized(this) {
                     if (!started) {
                         started = true
@@ -87,7 +85,7 @@ object ChildRuntime {
         val e = enforcer(app)
         return when (val r = e.take(json)) {
             is ChildEnforcer.Taken.Stored -> {
-                worker.execute { scheduleRefresh(app, e.engine?.nextChange(Instant.now())) }
+                worker.execute { afterApply(app, e.engine?.nextChange(Instant.now())) }
                 BridgeStatus.COMMITTED
             }
             ChildEnforcer.Taken.WrongAccount -> BridgeStatus.REFUSED_CALLER
@@ -105,6 +103,20 @@ object ChildRuntime {
         false
     }
 
+    /**
+     * Chrome's policy was just (re)applied: the tunnel's veto reads the same policy, so it reloads now (no restart), and the next
+     * look is scheduled at the next change of the policy or, when the member has time rules, within a minute.
+     */
+    private fun afterApply(context: Context, next: Instant?) {
+        try {
+            TunnelVpnService.reloadVeto(context)
+        } catch (t: Throwable) {
+            Log.w(TAG, "veto reload not sent: ${t.javaClass.simpleName}")
+        }
+        val soon = if (enforcer(context).engine?.hasTimeRules == true) Instant.now().plusSeconds(TIME_RULES_TICK_SECONDS) else null
+        scheduleRefresh(context, listOfNotNull(next, soon).minOrNull())
+    }
+
     @Synchronized
     private fun scheduleRefresh(context: Context, at: Instant?) {
         refreshTask?.cancel(false)
@@ -112,7 +124,7 @@ object ChildRuntime {
         if (at == null) return
         val delay = maxOf(1L, Duration.between(Instant.now(), at).toMillis() + 500)
         refreshTask = worker.schedule({
-            try { scheduleRefresh(context, enforcer(context).refresh()) } catch (t: Throwable) { Log.w(TAG, "refresh failed", t) }
+            try { afterApply(context, enforcer(context).refresh()) } catch (t: Throwable) { Log.w(TAG, "refresh failed", t) }
         }, delay, TimeUnit.MILLISECONDS)
     }
 }

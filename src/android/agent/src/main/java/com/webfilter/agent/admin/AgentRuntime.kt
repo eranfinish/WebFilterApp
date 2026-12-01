@@ -4,6 +4,7 @@ import android.app.admin.DeviceAdminService
 import android.content.Context
 import com.webfilter.agent.child.ChildRuntime
 import com.webfilter.agent.sync.SyncHost
+import com.webfilter.agent.vpn.Watchdog
 
 /** Starts what the app does in the current user, by the role it has there. Idempotent; never blocks the caller. */
 object AgentRuntime {
@@ -12,7 +13,12 @@ object AgentRuntime {
         val d = dpm(app)
         when {
             d.isDeviceOwnerApp(app.packageName) -> SyncHost.get(app).ensureStarted()
-            d.isProfileOwnerApp(app.packageName) -> ChildRuntime.start(app)
+            d.isProfileOwnerApp(app.packageName) -> {
+                ChildRuntime.start(app)
+                // Every start of the child's process (boot, the platform binding our admin service, the app opened) also makes sure
+                // the tunnel and its watchdog run; both are idempotent. Without this a force-stopped package stays offline-locked.
+                Watchdog.start(app)
+            }
         }
     }
 }

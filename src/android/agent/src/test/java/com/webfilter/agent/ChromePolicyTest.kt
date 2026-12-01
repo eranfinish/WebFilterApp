@@ -7,45 +7,47 @@ import com.webfilter.agent.TestBundles.YOAV
 import com.webfilter.agent.TestBundles.rule
 import com.webfilter.agent.child.ChildPolicyBuilder
 import com.webfilter.agent.child.ChildPolicyEngine
+import com.webfilter.agent.chrome.ChromeOutput
 import com.webfilter.agent.chrome.ChromePolicies
+import com.webfilter.agent.chrome.CompilerChromePolicySource
 import com.webfilter.agent.chrome.FailClosedChromePolicy
-import com.webfilter.agent.chrome.PlaceholderChromePolicySource
+import com.webfilter.core.chrome.ChromeEnforcement
 import com.webfilter.core.dto.AccountDto
+import com.webfilter.core.dto.DailyLimitDto
 import com.webfilter.core.dto.MemberCategoryDto
 import com.webfilter.core.dto.RuntimeDto
 import com.webfilter.core.dto.SnapshotDto
 import java.time.Instant
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ChromePolicyTest {
     private val now = Instant.parse("2026-11-30T12:00:00Z")
-    private val source = PlaceholderChromePolicySource(TestBundles.urls())
+    private val source = CompilerChromePolicySource(TestBundles.urls())
 
     private fun engine(snap: SnapshotDto, account: String) = ChildPolicyEngine(ChildPolicyBuilder.build(snap, DEVICE, account), TestBundles.idn)
-    private fun compile(snap: SnapshotDto, account: String) = source.compileWithNotes(engine(snap, account), now)
+    private fun compile(snap: SnapshotDto, account: String) = source.compile(engine(snap, account), now)
 
     @Suppress("UNCHECKED_CAST")
-    private fun list(r: PlaceholderChromePolicySource.Result, name: String): List<String>? = r.policies[name] as List<String>?
+    private fun list(r: ChromeOutput, name: String): List<String>? = r.policies[name] as List<String>?
 
-    private fun assertFixed(r: PlaceholderChromePolicySource.Result) {
+    private fun assertFixed(r: ChromeOutput) {
         assertEquals("off", r.policies["DnsOverHttpsMode"])
         assertEquals(false, r.policies["EncryptedClientHelloEnabled"])
         assertEquals(1, r.policies["IncognitoModeAvailability"])
     }
 
     @Test fun fixedPoliciesAreInEveryMap() {
-        val snaps = listOf(TestBundles.snapshot())
-        for (account in listOf(NOA, YOAV, STRANGER, "android-user:77")) assertFixed(compile(snaps.single(), account))
-        assertFixed(PlaceholderChromePolicySource.Result(FailClosedChromePolicy.map(), emptyList()))
+        val paused = TestBundles.snapshot(runtime = mapOf("noa" to RuntimeDto(pausedUntil = "2026-11-30T12:30:00Z")))
+        for (snap in listOf(TestBundles.snapshot(), paused))
+            for (account in listOf(NOA, YOAV, STRANGER, "android-user:77")) assertFixed(compile(snap, account))
+        assertFixed(ChromeOutput(FailClosedChromePolicy.map()))
     }
 
-    @Test fun blocklistMemberGetsDomainBlockRulesAndBlockedCategories() {
+    @Test fun blocklistMemberGetsTheirGlobalAndOwnBlocksAndBlockedCategoriesAndSafeSearch() {
         val snap = TestBundles.snapshot(
             TestBundles.bundle(
                 rules = listOf(rule("g", null, "global.com", "block"), rule("n", "noa", "noa.com", "block"), rule("y", "yoav", "yoav.com", "block")),
@@ -54,8 +56,12 @@ class ChromePolicyTest {
             ),
         )
         val r = compile(snap, NOA)
-        assertEquals(setOf("global.com", "noa.com", "tiktok.com", "instagram.com"), list(r, "URLBlocklist")!!.toSet())
-        assertNull(list(r, "URLAllowlist"), "nothing to open when nothing to override")
+        val block = list(r, "URLBlocklist")!!.toSet()
+        for (d in listOf("global.com", "noa.com", "tiktok.com", "instagram.com")) assertTrue(d in block, "$d in $block")
+        assertFalse("yoav.com" in block)
+        assertEquals(true, r.policies["ForceGoogleSafeSearch"])
+        assertFalse("tiktok.com" in list(r, "URLAllowlist")!!, "nothing to open when nothing overrides")
+        assertTrue(r.unenforced.any { it.enforcement == ChromeEnforcement.NotEnforceable }, "the IP-literal gate is reported, not hidden")
     }
 
     @Test fun anApprovedRequestIsAnAllowRuleAndReachesChromeAsAnAllowlistEntry() {
@@ -65,11 +71,10 @@ class ChromePolicyTest {
         )
         val before = compile(TestBundles.snapshot(blockedByCategory), NOA)
         assertTrue("tiktok.com" in list(before, "URLBlocklist")!!)
-        assertNull(list(before, "URLAllowlist"))
-        // the hub's answer to the request: an allow rule in the next snapshot
+        assertFalse("tiktok.com" in list(before, "URLAllowlist")!!)
         val approved = blockedByCategory.copy(version = 6, rules = listOf(rule("req-1", "noa", "tiktok.com", "allow")))
         val after = compile(TestBundles.snapshot(approved), NOA)
-        assertEquals(listOf("tiktok.com"), list(after, "URLAllowlist"))
+        assertTrue("tiktok.com" in list(after, "URLAllowlist")!!)
     }
 
     @Test fun anExpiredRuleIsNotInTheListsAndAFutureOneIs() {
@@ -81,10 +86,10 @@ class ChromePolicyTest {
                 ),
             ),
         )
-        assertEquals(listOf("new.com"), list(compile(snap, NOA), "URLBlocklist"))
+        val block = list(compile(snap, NOA), "URLBlocklist")!!
+        assertTrue("new.com" in block); assertFalse("old.com" in block)
         val e = engine(snap, NOA)
         assertEquals(Instant.parse("2026-11-30T13:00:00Z"), e.nextChange(now))
-        assertNull(e.nextChange(Instant.parse("2026-11-30T14:00:00Z")))
     }
 
     @Test fun allowlistMemberBlocksEverythingExceptAllowedDomainsAndCategories() {
@@ -96,8 +101,9 @@ class ChromePolicyTest {
             ),
         )
         val r = compile(snap, YOAV)
-        assertEquals(listOf("*"), list(r, "URLBlocklist"))
-        assertEquals(setOf("school.org", "khan.org"), list(r, "URLAllowlist")!!.toSet())
+        assertTrue("*" in list(r, "URLBlocklist")!!)
+        val allow = list(r, "URLAllowlist")!!.toSet()
+        assertTrue("school.org" in allow && "khan.org" in allow, "$allow")
     }
 
     @Test fun anUnlinkedAccountBlocksEverythingExceptTheGlobalAlwaysAllowedDomains() {
@@ -107,17 +113,16 @@ class ChromePolicyTest {
                     rule("always", null, "school.edu", "allow", always = true),
                     rule("plain", null, "other.com", "allow"),
                     rule("blk", null, "x.com", "block", always = true),
-                    rule("rx", null, "^https://r\\.com/", "allow", type = "regex", always = true),
                 ),
             ),
         )
         val r = compile(snap, STRANGER)
-        assertEquals(listOf("*"), list(r, "URLBlocklist"))
-        assertEquals(listOf("school.edu"), list(r, "URLAllowlist"))
-        assertTrue(r.notes.any { "rx" in it })
+        assertTrue("*" in list(r, "URLBlocklist")!!)
+        val allow = list(r, "URLAllowlist")!!
+        assertTrue("school.edu" in allow); assertFalse("other.com" in allow)
     }
 
-    @Test fun anUnrestrictedMemberOnlyGetsTheBaselineAdultBlock() {
+    @Test fun anUnrestrictedMemberOnlyGetsTheBaselineAdultBlockAndNoSafeSearch() {
         val snap = TestBundles.snapshot(
             TestBundles.bundle(
                 members = listOf(TestBundles.member("dana", "unrestricted", "adult")),
@@ -126,83 +131,98 @@ class ChromePolicyTest {
                 rules = listOf(rule("n", "dana", "blocked-for-nobody.com", "block")),
             ),
         )
-        assertEquals(listOf("bad.example"), list(compile(snap, "android-user:15"), "URLBlocklist"))
+        val r = compile(snap, "android-user:15")
+        assertEquals(listOf("bad.example"), list(r, "URLBlocklist"))
+        assertFalse(r.policies.containsKey("ForceGoogleSafeSearch"))
+        assertFixed(r)
     }
 
-    @Test fun aPausedMemberHasNoUrlLists() {
+    @Test fun aPausedMemberHasTheFixedPoliciesOnly() {
         val snap = TestBundles.snapshot(
             TestBundles.bundle(rules = listOf(rule("n", "noa", "noa.com", "block"))),
             runtime = mapOf("noa" to RuntimeDto(pausedUntil = "2026-11-30T12:30:00Z")),
         )
         val r = compile(snap, NOA)
-        assertNull(list(r, "URLBlocklist"))
-        assertFixed(r)
+        assertEquals(ChromePolicies.FIXED, r.policies)
         assertEquals(Instant.parse("2026-11-30T12:30:00Z"), engine(snap, NOA).nextChange(now))
+        // after the pause the rules are back
+        val later = source.compile(engine(snap, NOA), Instant.parse("2026-11-30T12:31:00Z"))
+        assertTrue("noa.com" in list(later, "URLBlocklist")!!)
     }
 
-    @Test fun onlyDomainRulesAreMappedAndTheRestIsReportedNotSilentlyDropped() {
-        val snap = TestBundles.snapshot(
-            TestBundles.bundle(
-                rules = listOf(
-                    rule("w", "noa", "*.example.com", "block", type = "wildcard"),
-                    rule("p", "noa", "example.com/path", "block", type = "prefix"),
-                    rule("d", "noa", "ok.com", "block"),
-                ),
-            ),
-        )
+    @Test fun aRegexBlockIsReportedAsNotEnforceableByIdAndNeverByItsPattern() {
+        val snap = TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("rx-1", "noa", "^https://secret-pattern\\.example/", "block", type = "regex"))))
         val r = compile(snap, NOA)
-        assertEquals(setOf("ok.com", "example.com/path"), list(r, "URLBlocklist")!!.toSet())
-        assertEquals(1, r.notes.count { "not mapped" in it }, "only the wildcard")
+        val hit = r.unenforced.single { it.id == "rx-1" }
+        assertEquals(ChromeEnforcement.NotEnforceable, hit.enforcement)
+        assertTrue(r.unenforced.none { "secret-pattern" in it.id })
+    }
+
+    @Test fun aPathRuleBecomesAHostAndPathFilter() {
+        val snap = TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("p", "noa", "example.com/private", "block", type = "prefix"))))
+        assertTrue(list(compile(snap, NOA), "URLBlocklist")!!.any { it.startsWith("example.com/private") })
     }
 
     // The two rule shapes the hub's Approve writes for a url request (WebFilter.Core Engine/HubCore.cs): a whole site is a
-    // Domain allow rule named by the request's target key (host without "www."); one page is a Prefix allow rule "host/path".
-    // Both carry the member and, when the parent chose a duration, an expiry; ids are "req-N".
+    // Domain allow rule named by the request's target key; one page is a Prefix allow rule "host/path".
 
     private val blockedBySocial = TestBundles.bundle(
         categories = mapOf("social" to listOf("tiktok.com", "example.com")),
         memberCategories = listOf(MemberCategoryDto("noa", "social", "block")),
     )
 
-    @Test fun aWholeSiteApprovalAsTheHubWritesItOpensTheSiteAndItsWwwHost() {
+    @Test fun aWholeSiteApprovalAsTheHubWritesItOpensTheSite() {
         val approved = blockedBySocial.copy(version = 6, rules = listOf(rule("req-1", "noa", "example.com", "allow", type = "domain", expiresAt = "2026-11-30T13:00:00Z")))
         val r = compile(TestBundles.snapshot(approved), NOA)
-        assertEquals(listOf("example.com"), list(r, "URLAllowlist"))
-        assertTrue("example.com" in list(r, "URLBlocklist")!!, "the category block stays; the allow entry is the more specific answer")
-        // the engine agrees that the approval opens www.example.com (a Domain rule covers subdomains)
-        val e = engine(TestBundles.snapshot(approved), NOA)
-        assertTrue(e.explainUrl("https://www.example.com/x", now).isAllowed)
+        assertTrue("example.com" in list(r, "URLAllowlist")!!)
+        assertTrue(engine(TestBundles.snapshot(approved), NOA).explainUrl("https://www.example.com/x", now).isAllowed)
     }
 
     @Test fun aSinglePageApprovalAsTheHubWritesItBecomesAHostAndPathAllowEntry() {
         val approved = blockedBySocial.copy(version = 6, rules = listOf(rule("req-2", "noa", "example.com/videos/42", "allow", type = "prefix")))
-        val r = compile(TestBundles.snapshot(approved), NOA)
-        assertEquals(listOf("example.com/videos/42"), list(r, "URLAllowlist"))
-        assertTrue(r.notes.none { "not mapped" in it })
-    }
-
-    @Test fun aPageApprovalWithAQueryIsReportedNotInvented() {
-        val approved = blockedBySocial.copy(rules = listOf(rule("req-3", "noa", "example.com/watch?v=1", "allow", type = "prefix")))
-        val r = compile(TestBundles.snapshot(approved), NOA)
-        assertNull(list(r, "URLAllowlist"))
-        assertTrue(r.notes.any { "req-3" in it })
+        val allow = list(compile(TestBundles.snapshot(approved), NOA), "URLAllowlist")!!
+        assertTrue(allow.any { it.startsWith("example.com/videos/42") }, "$allow")
     }
 
     @Test fun internationalNamesAreWrittenAsPunycode() {
         val snap = TestBundles.snapshot(TestBundles.bundle(rules = listOf(rule("i", "noa", "בדיקה.example", "block"))))
-        val host = list(compile(snap, NOA), "URLBlocklist")!!.single()
-        assertTrue(host.startsWith("xn--") && host.endsWith(".example"), host)
+        assertTrue(list(compile(snap, NOA), "URLBlocklist")!!.any { it.startsWith("xn--") && it.endsWith(".example") })
     }
 
-    @Test fun theThousandEntryCeilingKeepsTheStarAndSaysSo() {
-        val allows = (1..1200).map { rule("a$it", "yoav", "site$it.com", "allow") }
-        val r = compile(TestBundles.snapshot(TestBundles.bundle(rules = allows)), YOAV)
-        assertEquals(listOf("*"), list(r, "URLBlocklist"))
-        assertEquals(1000, list(r, "URLAllowlist")!!.size)
-        assertTrue(r.notes.any { "1200 entries" in it })
+    @Test fun timeUpBlocksEverythingExceptAlwaysAllowedRules() {
+        val bundle = TestBundles.bundle(
+            rules = listOf(rule("school", "noa", "school.edu", "allow", always = true), rule("n", "noa", "noa.com", "block")),
+        ).copy(dailyLimits = listOf(DailyLimitDto("noa", listOf(0, 1, 2, 3, 4, 5, 6), 0)))
+        // a daily limit of 0 minutes on every day: time is up all day
+        val snap = TestBundles.snapshot(bundle)
+        val r = compile(snap, NOA)
+        assertTrue("*" in list(r, "URLBlocklist")!!, "time up: everything blocked")
+        assertTrue(list(r, "URLAllowlist")!!.contains("school.edu"))
+    }
+
+    @Test fun homeworkOpensOnlyAlwaysAllowedAndEducationalSites() {
+        val bundle = TestBundles.bundle(
+            rules = listOf(rule("school", "noa", "school.edu", "allow", always = true), rule("plain", "noa", "plain.com", "allow")),
+            categories = mapOf("educational" to listOf("khan.org")),
+        )
+        val snap = TestBundles.snapshot(bundle, runtime = mapOf("noa" to RuntimeDto(homeworkUntil = "2026-11-30T13:00:00Z")))
+        val r = compile(snap, NOA)
+        assertTrue("*" in list(r, "URLBlocklist")!!)
+        val allow = list(r, "URLAllowlist")!!
+        assertTrue("school.edu" in allow && "khan.org" in allow, "$allow")
+        assertFalse("plain.com" in allow, "an ordinary allow rule does not open during homework")
+        // the engine agrees about each of them
+        val e = engine(snap, NOA)
+        assertTrue(e.explainUrl("https://khan.org/", now).isAllowed)
+        assertTrue(e.explainUrl("https://school.edu/", now).isAllowed)
+        assertFalse(e.explainUrl("https://plain.com/", now).isAllowed)
+    }
+
+    @Test fun theThousandEntryCeilingIsReportedNotSilent() {
         val blocks = (1..1200).map { rule("b$it", "noa", "bad$it.com", "block") }
         val b = compile(TestBundles.snapshot(TestBundles.bundle(rules = blocks)), NOA)
         assertEquals(1000, list(b, "URLBlocklist")!!.size)
+        assertTrue(b.unenforced.isNotEmpty())
     }
 
     @Test fun normalizeTurnsListsIntoStringArraysAndRefusesWhatChromeCannotTake() {

@@ -26,6 +26,15 @@ PKG=com.webfilter.agent
 RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
 T=com.webfilter.agent
 a() { MSYS_NO_PATHCONV=1 "$ADB" -s "$SERIAL" "$@"; }
+curuser() { a shell am get-current-user | tr -d '[:space:]'; }
+# Wake the screen and dismiss the (PIN-less) keyguard of the current user, or UiAutomator sees no window.
+unlock() { # wm dismiss-keyguard does not unlock a secondary user on API 31: swipe up, scaled to the screen
+  local s w h; s=$(a shell wm size | tail -1 | tr -dc '0-9x'); w=${s%x*}; h=${s#*x}
+  # Test emulator only: keep the screen on, or the keyguard returns mid-test and hides the screen under test.
+  a shell svc power stayon true; a shell settings put --user current system screen_off_timeout 1800000
+  a shell input keyevent KEYCODE_WAKEUP; a shell wm dismiss-keyguard; a shell input keyevent 82
+  a shell input swipe $((w / 2)) $((h * 7 / 8)) $((w / 2)) $((h / 5)) 150; sleep 2
+}
 
 case "$SERIAL" in emulator-5580|emulator-5584) echo "refusing to touch $SERIAL"; exit 2;; esac
 fail=0
@@ -39,7 +48,8 @@ run() { # run <user args> <extra -e args> <classes>
 
 a install -r -t "$APP" && a install -r -t "$TEST" || exit 1
 a shell dpm set-device-owner $PKG/.admin.AgentAdminReceiver
-a shell am switch-user 0; sleep 5
+a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "0" ] && break; sleep 2; done; sleep 3
 
 echo "== S0 user 0: key store, create the child (A3)"
 run "" "" "$T.KeyStoreDeviceTest,$T.ParentUserTest"
@@ -63,21 +73,24 @@ run "--user $CHILD_ID" "" "$T.BridgeChildTest#pushedPolicyIsStoredAndAppliedToCh
 
 echo "== S3 user 0: a snapshot (and, if given, a real hub)"
 run "" "" "$T.BridgeUser0Test#acceptsASnapshotForTheChild"
-if [ -n "$HUB_HOST" ] && [ -n "$HUB_CODE" ]; then
-  run "" "-e hubHost $HUB_HOST -e hubCode $HUB_CODE" "$T.RealHubDeviceTest"
-fi
 
 echo "== S4 child: pull and Chrome restrictions"
 startchild
 run "--user $CHILD_ID" "" "$T.BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows,$T.ChromeRestrictionsDeviceTest"
 
+echo "== S4b user 0: a real hub (pairing replaces the test snapshot, so it runs after the stages that use it)"
+if [ -n "$HUB_HOST" ] && [ -n "$HUB_CODE" ]; then
+  run "" "-e hubHost $HUB_HOST -e hubCode $HUB_CODE" "$T.RealHubDeviceTest"
+fi
+
 echo "== S5 child, on screen: the share target (UiAutomator sees only the current user, as in A3)"
-a shell am switch-user "$CHILD_ID"; sleep 8
-# Dismiss the (PIN-less) keyguard of the freshly switched-to user, as ChildSettingsUiTest does.
-a shell input keyevent 82; a shell input swipe 540 1800 540 600 50
+a shell am switch-user "$CHILD_ID"; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "$CHILD_ID" ] && break; sleep 2; done; sleep 8
+unlock
 # By default the device is not paired: the child is told so. With a real hub paired in S3 and the child's account linked
 # by a parent, pass -e expectShare share_sent through EXPECT_SHARE.
 run "--user $CHILD_ID" "-e expectShare ${EXPECT_SHARE:-share_not_paired}" "$T.ShareActivityDeviceTest"
-a shell am switch-user 0
+a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "0" ] && break; sleep 2; done
 
 if [ "$fail" = 0 ]; then echo "ALL A4 STAGES PASSED"; else echo "SOME A4 STAGES FAILED"; exit 1; fi

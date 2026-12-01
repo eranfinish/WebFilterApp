@@ -74,13 +74,13 @@ class PolicyDistributor(private val channel: ChildChannel, private val deviceId:
             val policy = ChildPolicyBuilder.build(snap, deviceId, child.accountId.value)
             val json = policy.toJson()
             val clock = retries.getOrPut(child.serial) { RetryClock() }
-            if (delivered[child.serial] == json) { skipped += child.serial; continue }
+            if (delivered[child.serial] == policy.contentKey()) { skipped += child.serial; continue }
             if (!force && now < clock.dueAt) { failed += child.serial; continue }
             if (!child.isRunning) { clock.failed(now); failed += child.serial; continue }
-            val held = channel.storedVersion(child)
-            val sent = held != null && channel.push(child, json)
+            // One bind only: push() says false itself when the child is not reachable (a separate version probe cost a second bind).
+            val sent = channel.push(child, json)
             if (sent) {
-                delivered[child.serial] = json
+                delivered[child.serial] = policy.contentKey()
                 clock.succeeded()
                 ok += child.serial
             } else {
@@ -96,7 +96,7 @@ class PolicyDistributor(private val channel: ChildChannel, private val deviceId:
     fun hasPending(children: List<UserEntry>): Boolean {
         val snap = snapshot ?: return false
         return children.filter { it.kind == UserKind.OUR_CHILD || it.kind == UserKind.OUR_CHILD_PENDING }.any {
-            it.isRunning && delivered[it.serial] != ChildPolicyBuilder.build(snap, deviceId, it.accountId.value).toJson()
+            it.isRunning && delivered[it.serial] != ChildPolicyBuilder.build(snap, deviceId, it.accountId.value).contentKey()
         }
     }
 }

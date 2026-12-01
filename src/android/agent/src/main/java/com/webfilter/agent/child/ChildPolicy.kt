@@ -7,6 +7,7 @@ import com.webfilter.core.dto.FamilyBundle
 import com.webfilter.core.dto.HubJson
 import com.webfilter.core.dto.SnapshotDto
 import com.webfilter.core.model.BaselineProtection
+import com.webfilter.core.model.FamilyConfig
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,6 +26,12 @@ data class ChildPolicy(
     val version: Int get() = snapshot.version
 
     fun toJson(): String = HubJson.encodeToString(serializer(), this)
+
+    /**
+     * The policy without its version numbers: two policies with the same key mean the same to the child, so a hub change that
+     * is none of its business (a request created, another member edited) is not pushed (each push is a cross-user bind).
+     */
+    fun contentKey(): String = copy(snapshot = snapshot.copy(version = 0, settings = snapshot.settings.copy(version = 0))).toJson()
 
     companion object {
         fun fromJson(text: String): ChildPolicy = HubJson.decodeFromString(serializer(), text)
@@ -48,7 +55,7 @@ object ChildPolicyBuilder {
         val ownAccount = account?.copy(member = memberId) ?: AccountDto(accountId, accountId, null, false)
 
         val memberCategories = bundle.memberCategories.filter { it.member == memberId }
-        val neededCategories = (memberCategories.map { it.category } + BaselineProtection.ADULT_CATEGORY).map { it.lowercase() }.toSet()
+        val neededCategories = (memberCategories.map { it.category } + BaselineProtection.ADULT_CATEGORY + FamilyConfig.EDUCATIONAL_CATEGORY).map { it.lowercase() }.toSet()
         val slice = FamilyBundle(
             version = bundle.version,
             timeZone = bundle.timeZone,

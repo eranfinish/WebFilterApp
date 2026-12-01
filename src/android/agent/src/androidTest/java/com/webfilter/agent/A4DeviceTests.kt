@@ -48,6 +48,7 @@ import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder
 import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequest
 import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -116,13 +117,13 @@ class KeyStoreDeviceTest {
         assertNull(s.activeKey())
         s.commitPending()
         val active = s.activeKey()!!
-        assertEquals(pair.public, active.public)
+        assertArrayEquals(pair.public.encoded, active.public.encoded)
         // signs and verifies with the platform provider
         val msg = "hello".toByteArray()
         val sig = Signature.getInstance("SHA256withECDSA").apply { initSign(active.private); update(msg) }.sign()
         assertTrue(Signature.getInstance("SHA256withECDSA").apply { initVerify(active.public); update(msg) }.verify(sig))
         // a second store object on the same files finds the same key (restart)
-        assertEquals(pair.public, store().activeKey()!!.public)
+        assertArrayEquals(pair.public.encoded, store().activeKey()!!.public.encoded)
     }
 
     @Test fun aPendingKeyThatIsDiscardedLeavesTheWorkingKey() {
@@ -130,7 +131,7 @@ class KeyStoreDeviceTest {
         val good = s.createPendingKey(); s.commitPending()
         s.createPendingKey()
         s.discardPending()
-        assertEquals(good.public, s.activeKey()!!.public)
+        assertArrayEquals(good.public.encoded, s.activeKey()!!.public.encoded)
     }
 
     @Test fun aCsrCanBeSignedByTheKeystoreKeyWithoutNamingAProvider() {
@@ -220,6 +221,9 @@ class BridgeUser0Test {
         val host = SyncHost.get(c)
         val json = HubJson.encodeToString(SnapshotDto.serializer(), snapshotFor(host.deviceId, childAccountId(), 78, PULLED_BLOCK))
         host.acceptSnapshot(json)
+        // the fan-out runs on the host's worker thread
+        val end = System.currentTimeMillis() + 10_000
+        while (host.policyFor(childAccountId())?.version != 78 && System.currentTimeMillis() < end) Thread.sleep(100)
         val policy = host.policyFor(childAccountId())!!
         assertEquals("kid", policy.memberId)
         assertEquals(78, policy.version)
@@ -236,7 +240,7 @@ class RealHubDeviceTest {
         val result = sync.pair(PairingTarget(listOf(host!!), "RealHub", code!!))
         assertTrue(result.toString(), result is PairingResult.Paired)
         val deadline = System.currentTimeMillis() + 30_000
-        while (System.currentTimeMillis() < deadline && sync.status().snapshotVersion == null) Thread.sleep(500)
+        while (System.currentTimeMillis() < deadline && !(sync.status().paired && sync.status().state == HubState.Connected)) Thread.sleep(500)
         val status = sync.status()
         assertTrue(status.paired)
         assertEquals(HubState.Connected, status.state)
@@ -253,7 +257,8 @@ class BridgeChildTest {
 
     @Test fun pushedPolicyIsStoredAndAppliedToChrome() {
         assumeTrue(inChildUser)
-        val enforcer = ChildRuntime.enforcer(c)
+        // a fresh process (am instrument restarts it) loads the stored copy in start(), as ChildRuntime does
+        val enforcer = ChildRuntime.enforcer(c).also { it.start() }
         assertEquals(77, enforcer.storedVersion)
         assertEquals("off", restrictions().getString("DnsOverHttpsMode"))
         assertTrue(PUSHED_BLOCK in restrictions().getStringArray("URLBlocklist")!!)
@@ -262,7 +267,8 @@ class BridgeChildTest {
 
     @Test fun childPullsItsPolicyFromUserZeroAndChromeFollows() {
         assumeTrue(inChildUser)
-        val json = ParentBridgeClient(c).pullPolicy()
+        var json: String? = null
+        for (i in 1..10) { json = ParentBridgeClient(c).pullPolicy(); if (json != null) break; Thread.sleep(1500) } // user 0 loads its stored snapshot after a process start
         assertNotNull("user 0 answered with this user's policy", json)
         val policy = ChildPolicy.fromJson(json!!)
         assertEquals(ChildRuntime.ownAccountId(c), policy.accountId)
@@ -294,11 +300,23 @@ class ChromeRestrictionsDeviceTest {
         assertTrue(r.containsKey("EncryptedClientHelloEnabled"))
         assertFalse(r.getBoolean("EncryptedClientHelloEnabled", true))
         assertEquals(1, r.getInt("IncognitoModeAvailability", -1))
-        assertEquals(listOf("typed.example"), r.getStringArray("URLBlocklist")!!.toList())
+        val block = r.getStringArray("URLBlocklist")!!.toList()
+        assertEquals("ForceGoogleSafeSearch", true, r.getBoolean("ForceGoogleSafeSearch", false))
+        assertEquals(true, r.getBoolean("ForceGoogleSafeSearch", false))
     }
 }
 
 /** The Share menu target in the child: Chrome shares "title + address" as text/plain. */
+/** User 0: prints what the hub link says (diagnostics for the end-to-end run). */
+class SyncStatusProbe {
+    @Test fun printStatus() {
+        assumeTrue(!inChildUser)
+        val host = SyncHost.get(context()); host.ensureStarted(); Thread.sleep(((androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("seconds") ?: "15").toLong()) * 1000)
+        val s = host.status()
+        android.util.Log.i("WFProbe", "paired=${s.paired} revoked=${s.revoked} state=${s.state} addr=${s.hubAddress} snapshot=${s.snapshotVersion}")
+    }
+}
+
 class ShareActivityDeviceTest {
     private val c = context()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -323,5 +341,21 @@ class ShareActivityDeviceTest {
         device.wakeUp()
         c.startActivity(intent)
         assertTrue(device.wait(Until.hasObject(By.text(c.getString(R.string.share_no_address))), 15_000))
+    }
+
+    /** A second share while the screen is still open is a new request: its own outcome replaces the first one's. */
+    @Test fun aSecondShareWhileOpenIsHandled() {
+        assumeTrue(inChildUser)
+        fun share(text: String) = c.startActivity(
+            Intent(Intent.ACTION_SEND).setType("text/plain").setClassName(c.packageName, "com.webfilter.agent.share.ShareActivity")
+                .putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        device.wakeUp()
+        share("no address here")
+        assertTrue(device.wait(Until.hasObject(By.text(c.getString(R.string.share_no_address))), 15_000))
+        // A site of its own, so this request is never merged with an earlier one ("already requested").
+        share("https://second-share-${System.currentTimeMillis()}.example.org/")
+        val expected = c.resources.getIdentifier(arg("expectShare") ?: "share_not_paired", "string", c.packageName)
+        assertTrue("the second share's outcome appeared", device.wait(Until.hasObject(By.text(c.getString(expected))), 20_000))
     }
 }

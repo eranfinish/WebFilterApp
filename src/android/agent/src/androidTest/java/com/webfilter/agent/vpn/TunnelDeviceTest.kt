@@ -125,11 +125,79 @@ class TunnelDeviceTest {
         assertTrue(waitCount("tcp53_refused", before + 1))
     }
 
-    @Test fun port853IsRelayedNotBlocked() {
+    private fun dotHandshake(ip: String, sni: String) {
+        val s = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket() as SSLSocket
+        try {
+            s.soTimeout = 15_000
+            s.connect(java.net.InetSocketAddress(ip, 853), 8000)
+            val p = s.sslParameters
+            p.serverNames = listOf(javax.net.ssl.SNIHostName(sni))
+            s.sslParameters = p
+            s.startHandshake()
+        } finally { runCatching { s.close() } }
+    }
+
+    /** The device's own Private DNS keeps working: a real TLS handshake with SNI family.cloudflare-dns.com is relayed. */
+    @Test fun dotToTheDevicesPrivateDnsHostIsRelayed() {
         val before = count("tcp853_relayed")
-        // a bare TCP connect to a DoT server: must complete (the child's own DNS rides on this)
-        Socket().use { it.connect(java.net.InetSocketAddress("1.1.1.1", 853), 8000) }
+        dotHandshake("1.1.1.3", com.webfilter.agent.policy.PrivateDns.HOST)
         assertTrue(waitCount("tcp853_relayed", before + 1))
+    }
+
+    /** Any other DoT provider is reset, even one that would answer. */
+    @Test fun dotToAnotherProviderIsReset() {
+        val before = count("tcp853_blocked")
+        val failed = try { dotHandshake("8.8.8.8", "dns.google"); false } catch (e: IOException) { true }
+        assertTrue("DoT with another SNI must fail", failed)
+        assertTrue(waitCount("tcp853_blocked", before + 1))
+    }
+
+    @Test fun dotWithoutAnSniIsReset() {
+        val before = count("tcp853_blocked")
+        val failed = try {
+            val s = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(InetAddress.getByName("1.1.1.1"), 853) as SSLSocket
+            s.soTimeout = 15_000
+            try { s.startHandshake(); false } finally { runCatching { s.close() } }
+        } catch (e: IOException) { true }
+        assertTrue(failed)
+        assertTrue(waitCount("tcp853_blocked", before + 1))
+    }
+
+    /** With strict Private DNS the system resolver talks DoT through the tunnel; it must still resolve. */
+    @Test fun systemDnsStillResolvesUnderStrictPrivateDns() {
+        val mode = android.provider.Settings.Global.getString(ctx.contentResolver, "private_dns_mode")
+        android.util.Log.i("WFTest", "private_dns_mode=$mode")
+        val addr = InetAddress.getAllByName("example.org")
+        assertTrue(addr.isNotEmpty())
+        assertEquals("the family filter answers through the system DNS", "0.0.0.0", InetAddress.getAllByName("malware.testcategory.com").first().hostAddress)
+    }
+
+    private fun dnsQuery(name: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        out.write(byteArrayOf(0x12, 0x34, 0x01, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+        for (label in name.split('.')) { out.write(label.length); out.write(label.toByteArray()) }
+        out.write(byteArrayOf(0, 0, 1, 0, 1))
+        return out.toByteArray()
+    }
+
+    /** Plain DNS to a resolver of the app's choice is answered by the family resolver, as if by the address asked. */
+    @Test fun udp53ToAnyAddressIsAnsweredByTheFamilyResolver() {
+        for (target in listOf("8.8.8.8", "9.9.9.9", "10.8.0.1")) {
+            val before = count("dns_forwarded")
+            DatagramSocket().use { s ->
+                s.soTimeout = 5000
+                val q = dnsQuery("malware.testcategory.com")
+                s.send(DatagramPacket(q, q.size, InetAddress.getByName(target), 53))
+                val buf = ByteArray(512)
+                val r = DatagramPacket(buf, buf.size)
+                s.receive(r)
+                assertEquals("the answer comes from the address the app asked", target, r.address.hostAddress)
+                assertTrue("a DNS answer", r.length > 16)
+                // the single A record is the last 4 bytes: the family filter answers 0.0.0.0, 8.8.8.8 or 9.9.9.9 would not
+                assertEquals("answered by the family resolver ($target)", listOf(0, 0, 0, 0), (r.length - 4 until r.length).map { buf[it].toInt() and 0xff })
+            }
+            assertTrue(waitCount("dns_forwarded", before + 1))
+        }
     }
 
     @Test fun reloadAppliesNewRulesWithoutRestartingTheTunnel() {

@@ -1,5 +1,6 @@
 package com.webfilter.agent.vpn
 
+import com.webfilter.agent.policy.PrivateDns
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.Socket
@@ -11,11 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
 /** Where the forwarder puts the packets it wants delivered to apps (the tun device in production). */
 fun interface PacketSink {
     fun write(packet: ByteArray)
-}
-
-/** The DNS server of the underlying (non-VPN) network, resolved at query time. Null while there is none. */
-fun interface DnsServerProvider {
-    fun current(): InetAddress?
 }
 
 fun interface Clock {
@@ -90,13 +86,20 @@ class Counters {
 }
 
 data class ForwarderConfig(
-    /** Virtual DNS address handed to the system with `addDnsServer`; queries to it go to the underlying network's DNS. */
-    val tunDnsV4: ByteArray = byteArrayOf(10, 8, 0, 1),
+    /**
+     * Where every UDP datagram to port 53 goes, whatever address the app asked (the virtual DNS 10.8.0.1 included): the family
+     * resolver's plain-DNS addresses, never the underlying network's resolver. Tried in order, see [Forwarder].
+     */
+    val familyDns: List<InetAddress> = PrivateDns.FAMILY_RESOLVERS.map { InetAddress.getByName(it) },
     /** Port of the upstream DNS server; 53 in production, a free port in JVM tests. */
     val dnsUpstreamPort: Int = 53,
+    /** TCP ports of DNS over TLS: the ClientHello is read, and the flow is relayed only when its SNI is [dotAllowedHost]. */
+    val dotPorts: Set<Int> = setOf(853),
+    /** The device's own Private DNS host (set by the Device Owner), the only name DoT may be spoken to. */
+    val dotAllowedHost: String = PrivateDns.HOST,
     val tlsPorts: Set<Int> = setOf(443),
     val httpPorts: Set<Int> = setOf(80),
-    /** TCP ports answered with RST (DNS over TCP: the system falls back to UDP). 853 is NOT here: it is relayed. */
+    /** TCP ports answered with RST (DNS over TCP: the system falls back to UDP). 853 is not here: [dotPorts] are inspected. */
     val tcpRefusedPorts: Set<Int> = setOf(53),
     /** UDP ports answered with ICMP port unreachable, so Chrome falls back from QUIC to TCP. */
     val udpRejectedPorts: Set<Int> = setOf(443),
