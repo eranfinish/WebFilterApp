@@ -69,7 +69,7 @@ class SyncHost private constructor(private val context: Context) {
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "wf-sync-host").apply { isDaemon = true } }
     private val delegate = AgentSyncDelegate(
         snapshots, meta, core,
-        onSnapshotApplied = { dto -> Log.i(TAG, "snapshot ${dto.version} received"); worker.execute { fanOut(dto) } },
+        onSnapshotApplied = { dto -> Log.i(TAG, "snapshot ${dto.version} received"); latestReceived = dto.version; worker.execute { fanOut(dto) } },
         onProblem = { what, t -> Log.w(TAG, what, t) },
     )
 
@@ -181,7 +181,12 @@ class SyncHost private constructor(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var latestReceived = 0
+
     private fun fanOut(dto: com.webfilter.core.dto.SnapshotDto) {
+        // A newer snapshot is already here (this one waited behind a slow push): the newer one carries everything.
+        if (dto.version < latestReceived) { Log.i(TAG, "policy ${dto.version}: superseded by $latestReceived"); return }
         val report = distributor.update(dto, users(), Instant.now())
         Log.i(TAG, "policy ${dto.version}: delivered=${report.delivered} skipped=${report.skipped} pending=${report.failed}")
     }

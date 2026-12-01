@@ -27,6 +27,12 @@ data class ChildPolicy(
 
     fun toJson(): String = HubJson.encodeToString(serializer(), this)
 
+    /**
+     * The policy without its version numbers: two policies with the same key mean the same to the child, so a hub change that
+     * is none of its business (a request created, another member edited) is not pushed (each push is a cross-user bind).
+     */
+    fun contentKey(): String = copy(snapshot = snapshot.copy(version = 0, settings = snapshot.settings.copy(version = 0))).toJson()
+
     companion object {
         fun fromJson(text: String): ChildPolicy = HubJson.decodeFromString(serializer(), text)
     }

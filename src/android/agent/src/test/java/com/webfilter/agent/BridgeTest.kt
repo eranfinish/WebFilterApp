@@ -161,6 +161,20 @@ class PolicyDistributorTest {
     private val unmanaged = UserEntry(30, 30, UserKind.UNMANAGED, null, true)
     private val snap = TestBundles.snapshot()
 
+    @Test fun aNewHubVersionThatChangesNothingForTheChildIsNotPushedButARealChangeIs() {
+        val kids = listOf(parent, kid(10))
+        dist.update(TestBundles.snapshot(), kids, t0)
+        val first = channel.pushed.size
+        // same content, only the version moved (a request was created, another member edited): nothing to push
+        val sameContent = TestBundles.snapshot(TestBundles.bundle(version = 6))
+        dist.update(sameContent, kids, t0.plusSeconds(1))
+        assertEquals(first, channel.pushed.size)
+        // a rule for the child: pushed
+        val changed = TestBundles.snapshot(TestBundles.bundle(version = 7, rules = listOf(TestBundles.rule("r", null, "x.example", "block"))))
+        dist.update(changed, kids, t0.plusSeconds(2))
+        assertEquals(first + 1, channel.pushed.size)
+    }
+
     @Test fun eachRunningChildGetsItsOwnPolicyAndOthersGetNothing() {
         val report = dist.update(snap, listOf(parent, kid(10), kid(11), unmanaged), t0)
         assertEquals(listOf(10L, 11L), report.delivered)

@@ -106,8 +106,8 @@ class E2eApprovalDeviceTest {
                 while (System.currentTimeMillis() < end && (chromeAt == 0L || tlsAt == 0L)) {
                     if (chromeAt == 0L && chromeAllows()) { chromeAt = System.currentTimeMillis(); Log.i("WFE2E", "chrome_policy_allows_ms=$chromeAt") }
                     // counted as open only when the tunnel itself let the connection through (its "allowed" counter rose)
-                    if (tlsAt == 0L && tlsOpens() && (stats()["allowed"] ?: 0) > allowedBefore) { tlsAt = System.currentTimeMillis(); Log.i("WFE2E", "tls_opens_ms=$tlsAt") }
-                    Thread.sleep(50)
+                    if (tlsAt == 0L && chromeAt != 0L && tlsOpens() && (stats()["allowed"] ?: 0) > allowedBefore) { tlsAt = System.currentTimeMillis(); Log.i("WFE2E", "tls_opens_ms=$tlsAt") }
+                    Thread.sleep(if (chromeAt == 0L) 200 else 50) // the child is not hammered while it waits for its policy
                 }
                 assertTrue("chrome policy allowed", chromeAt != 0L)
                 assertTrue("TLS to the site opens", tlsAt != 0L)
