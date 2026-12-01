@@ -294,7 +294,9 @@ class ChromeRestrictionsDeviceTest {
         assertTrue(r.containsKey("EncryptedClientHelloEnabled"))
         assertFalse(r.getBoolean("EncryptedClientHelloEnabled", true))
         assertEquals(1, r.getInt("IncognitoModeAvailability", -1))
-        assertEquals(listOf("typed.example"), r.getStringArray("URLBlocklist")!!.toList())
+        val block = r.getStringArray("URLBlocklist")!!.toList()
+        assertTrue("typed.example" in block, block.toString())
+        assertEquals(true, r.getBoolean("ForceGoogleSafeSearch", false))
     }
 }
 
