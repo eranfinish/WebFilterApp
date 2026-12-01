@@ -15,6 +15,7 @@
 //   link <deviceId> <accountId> <memberId>   -> "LINKED version=<n>"   links an account to a member (the new-account card)
 //   requests  -> "REQUESTS <json>"       every access request
 //   approve <requestId> [host|page] [minutes]  -> "APPROVED <id> before_ms=<ms> after_ms=<ms>"   a parent approves it
+//   unapprove <ruleId>  -> "UNAPPROVED version=<n>"   removes the rule an approval created
 //   quit
 
 using System.Text.Json;
@@ -98,6 +99,9 @@ while ((line = Console.ReadLine()) is not null)
             Console.WriteLine($"APPROVED {a[0]} before_ms={before} after_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
             break;
         }
+        case "unapprove": // unapprove <ruleId>: removes an approval's rule again (to repeat a measurement with the same site)
+            Console.WriteLine($"UNAPPROVED version={family.WithHub((hub, now) => { hub.RemoveRule(parts[1], now); return hub.Version; })}");
+            break;
         case "revoke":
             Console.WriteLine($"REVOKED {family.Devices!.Revoke(parts[1], DateTimeOffset.UtcNow)}");
             break;

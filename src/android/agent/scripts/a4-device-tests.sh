@@ -40,7 +40,8 @@ run() { # run <user args> <extra -e args> <classes>
 
 a install -r -t "$APP" && a install -r -t "$TEST" || exit 1
 a shell dpm set-device-owner $PKG/.admin.AgentAdminReceiver
-a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "")" = "0" ] && break; sleep 2; done; sleep 3
+a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "0" ] && break; sleep 2; done; sleep 3
 
 echo "== S0 user 0: key store, create the child (A3)"
 run "" "" "$T.KeyStoreDeviceTest,$T.ParentUserTest"
@@ -64,21 +65,25 @@ run "--user $CHILD_ID" "" "$T.BridgeChildTest#pushedPolicyIsStoredAndAppliedToCh
 
 echo "== S3 user 0: a snapshot (and, if given, a real hub)"
 run "" "" "$T.BridgeUser0Test#acceptsASnapshotForTheChild"
-if [ -n "$HUB_HOST" ] && [ -n "$HUB_CODE" ]; then
-  run "" "-e hubHost $HUB_HOST -e hubCode $HUB_CODE" "$T.RealHubDeviceTest"
-fi
 
 echo "== S4 child: pull and Chrome restrictions"
 startchild
 run "--user $CHILD_ID" "" "$T.BridgeChildTest#childPullsItsPolicyFromUserZeroAndChromeFollows,$T.ChromeRestrictionsDeviceTest"
 
+echo "== S4b user 0: a real hub (pairing replaces the test snapshot, so it runs after the stages that use it)"
+if [ -n "$HUB_HOST" ] && [ -n "$HUB_CODE" ]; then
+  run "" "-e hubHost $HUB_HOST -e hubCode $HUB_CODE" "$T.RealHubDeviceTest"
+fi
+
 echo "== S5 child, on screen: the share target (UiAutomator sees only the current user, as in A3)"
-a shell am switch-user "$CHILD_ID"; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "")" = "$CHILD_ID" ] && break; sleep 2; done; sleep 8
+a shell am switch-user "$CHILD_ID"; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "$CHILD_ID" ] && break; sleep 2; done; sleep 8
 # Dismiss the (PIN-less) keyguard of the freshly switched-to user, as ChildSettingsUiTest does.
 a shell input keyevent 82; a shell input swipe 540 1800 540 600 50
 # By default the device is not paired: the child is told so. With a real hub paired in S3 and the child's account linked
 # by a parent, pass -e expectShare share_sent through EXPECT_SHARE.
 run "--user $CHILD_ID" "-e expectShare ${EXPECT_SHARE:-share_not_paired}" "$T.ShareActivityDeviceTest"
-a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "")" = "0" ] && break; sleep 2; done
+a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
+")" = "0" ] && break; sleep 2; done
 
 if [ "$fail" = 0 ]; then echo "ALL A4 STAGES PASSED"; else echo "SOME A4 STAGES FAILED"; exit 1; fi

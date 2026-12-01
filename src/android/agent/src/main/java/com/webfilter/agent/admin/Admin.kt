@@ -199,7 +199,9 @@ class UserDirectory(private val ctx: Context) {
         return UserFacts(
             userId = idOf(h), serial = serial, isSystemUser = system,
             isAffiliatedTarget = serial in affiliated, nameWeStored = prefs.childName(serial),
-            isRunning = try { um.isUserRunning(h) } catch (e: Exception) { false },
+            // UserManager.isUserRunning needs INTERACT_ACROSS_USERS for another user (API 31: refused, read as "stopped"); the device
+            // owner's bind-target list holds running users only, so membership in it is proof enough.
+            isRunning = serial in affiliated || try { um.isUserRunning(h) } catch (e: Exception) { false },
         )
     }
 }

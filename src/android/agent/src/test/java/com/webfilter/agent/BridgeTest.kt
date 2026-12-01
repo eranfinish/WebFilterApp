@@ -143,10 +143,10 @@ class PolicyDistributorTest {
         val pushed = mutableListOf<Pair<Long, String>>()
         var probes = 0
         override fun storedVersion(child: UserEntry): Int? {
-            probes++
             return if (reachable[child.serial] == false) null else -1
         }
         override fun push(child: UserEntry, policyJson: String): Boolean {
+            probes++ // one attempt = one bind
             if (reachable[child.serial] == false) return false
             pushed += child.serial to policyJson
             return true

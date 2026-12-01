@@ -69,7 +69,7 @@ class SyncHost private constructor(private val context: Context) {
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "wf-sync-host").apply { isDaemon = true } }
     private val delegate = AgentSyncDelegate(
         snapshots, meta, core,
-        onSnapshotApplied = { dto -> worker.execute { fanOut(dto) } },
+        onSnapshotApplied = { dto -> Log.i(TAG, "snapshot ${dto.version} received"); worker.execute { fanOut(dto) } },
         onProblem = { what, t -> Log.w(TAG, what, t) },
     )
 
