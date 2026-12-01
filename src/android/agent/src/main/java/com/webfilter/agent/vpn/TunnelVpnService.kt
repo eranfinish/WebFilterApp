@@ -33,7 +33,12 @@ class TunnelVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RELOAD -> { forwarder?.reloadVeto(); if (forwarder == null) ensureTunnel() }
+            ACTION_RELOAD -> {
+                val t0 = System.currentTimeMillis()
+                forwarder?.reloadVeto()
+                Log.i(TAG, "veto reloaded in ${System.currentTimeMillis() - t0} ms (tunnel ${if (forwarder == null) "down" else "up"})")
+                if (forwarder == null) ensureTunnel()
+            }
             ACTION_STOP -> { stopTunnel(); stopSelf() }
             else -> ensureTunnel() // always-on start (action android.net.VpnService), watchdog start, boot
         }

@@ -42,6 +42,15 @@ data class ChromeUrlFilter(
         val MatchAll = ChromeUrlFilter("")
 
         /**
+         * True when [path] continues [filter]'s path without a `/` (`/explorex` for `/explore`): a URL the plain prefix matches
+         * but the engine's segment-bounded prefix does not. False for a filter whose path is empty or ends with `/`.
+         */
+        fun isSiblingPath(filter: ChromeUrlFilter, path: String): Boolean {
+            val p = filter.path
+            return p.isNotEmpty() && !p.endsWith("/") && path.length > p.length && path.startsWith(p) && path[p.length] != '/'
+        }
+
+        /**
          * The filter that matches exactly the URLs both [a] and [b] match, as far as one filter can say it (a path is the longer of
          * two prefix-compatible paths, the queries are united), or null when no URL matches both. The more specific host wins.
          */

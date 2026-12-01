@@ -63,7 +63,12 @@ class ChildBridgeService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onCreate() {
+        super.onCreate()
+        Log.i(TAG, "child bridge: created")
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder.also { Log.i(TAG, "child bridge: bound") }
 }
 
 /**

@@ -46,7 +46,7 @@
         { "do": "checkUrls", "member": "noa", "cases": [
           { "url": "https://worksheets.example/math/grade2",         "expect": { "decision": "allow", "reason": "allowed_rule" } },
           { "url": "https://worksheets.example/math/grade2/page2",   "expect": { "decision": "allow", "reason": "allowed_rule" } },
-          { "url": "https://worksheets.example/math/grade2b",        "expect": { "decision": "block", "reason": "blocked_not_in_allowlist" }, "note": "segment boundary" },
+          { "url": "https://worksheets.example/math/grade2b",        "expect": { "decision": "block", "reason": "blocked_not_in_allowlist" }, "note": "segment boundary. The engine decides this on every platform; Chrome on Android opens it (its path filter is a plain prefix, checked 2026-12-01; the parents chose that the approved page opens, README Android table)" },
           { "url": "https://worksheets.example/games",               "expect": { "decision": "block", "reason": "blocked_not_in_allowlist" } }
         ] },
         { "do": "navigate", "at": "2026-11-02T16:00", "member": "noa", "url": "https://worksheets.example/math/grade2?id=9", "expect": { "decision": "allow", "reason": "allowed_rule" }, "note": "no expiry; the query string is not part of the rule" }

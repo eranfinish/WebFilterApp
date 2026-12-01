@@ -4,6 +4,7 @@
 
 // Harness for RealHubTest (opt-in): the REAL hub (FamilyService + HubServer from WebFilter.Service, unmodified) on loopback,
 // driven over stdin/stdout, the way HubSyncTests runs it. All state lives in the data directory it is given (a temp folder).
+// REALHUB_PORT=<n> listens on that port instead of a free one, so a device paired earlier with this data directory reconnects.
 //
 //   dotnet run src/android/hub-client/tools/RealHub.cs -- <dataDir> <bundle.json>
 //
@@ -15,6 +16,7 @@
 //   link <deviceId> <accountId> <memberId>   -> "LINKED version=<n>"   links an account to a member (the new-account card)
 //   requests  -> "REQUESTS <json>"       every access request
 //   approve <requestId> [host|page] [minutes]  -> "APPROVED <id> before_ms=<ms> after_ms=<ms>"   a parent approves it
+//   rules     -> "RULES <json>"          every site rule: id, member, pattern, action, expiresAt
 //   unapprove <ruleId>  -> "UNAPPROVED version=<n>"   removes the rule an approval created
 //   quit
 
@@ -35,7 +37,7 @@ if (args.Length != 2)
 using var family = new FamilyService(Options.Create(new ServiceOptions
 {
     Role = "hub", DeviceId = "pc-parents", DataDirectory = args[0], ProfileDirectory = Path.Combine(args[0], "profiles"),
-    HubBindAddress = "127.0.0.1", HubPort = 0, BootstrapBundlePath = args[1],
+    HubBindAddress = "127.0.0.1", HubPort = int.TryParse(Environment.GetEnvironmentVariable("REALHUB_PORT"), out var fixedPort) ? fixedPort : 0, BootstrapBundlePath = args[1],
 }), TimeProvider.System, NullLogger<FamilyService>.Instance);
 family.Start();
 
@@ -99,6 +101,12 @@ while ((line = Console.ReadLine()) is not null)
             Console.WriteLine($"APPROVED {a[0]} before_ms={before} after_ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
             break;
         }
+        case "rules": // every site rule: id, member, pattern, action, expiresAt (to find an approval's rule for unapprove)
+            Console.WriteLine("RULES " + JsonSerializer.Serialize(family.WithHub((hub, _) => hub.Config.Rules.Select(r => new
+            {
+                id = r.Id, member = r.MemberId, pattern = r.Pattern, action = r.Action.ToString(), expiresAt = r.ExpiresAt,
+            }).ToList())));
+            break;
         case "unapprove": // unapprove <ruleId>: removes an approval's rule again (to repeat a measurement with the same site)
             Console.WriteLine($"UNAPPROVED version={family.WithHub((hub, now) => { hub.RemoveRule(parts[1], now); return hub.Version; })}");
             break;

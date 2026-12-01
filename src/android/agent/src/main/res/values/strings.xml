@@ -68,7 +68,7 @@
     <string name="share_title">בקשה מההורים</string>
     <string name="share_sending">הבקשה נשלחת…</string>
     <string name="share_close">סגירה</string>
-    <string name="share_sent">הבקשה נשלחה להורים. אם יאשרו, הדף ייפתח לבד.</string>
+    <string name="share_sent">הבקשה נשלחה להורים. כשיאשרו, תופיע הודעה, ולחיצה עליה תפתח את הדף.</string>
     <string name="share_merged">כבר ביקשת את זה. הבקשה מחכה להורים.</string>
     <string name="share_rate_limited">שלחת הרבה בקשות בשעה האחרונה. אפשר לנסות שוב מאוחר יותר.</string>
     <string name="share_cooldown">ההורים סירבו לבקשה הזו לפני זמן קצר. אפשר לבקש שוב בעוד שעה.</string>
@@ -78,4 +78,8 @@
     <string name="share_not_linked">ההורים עדיין לא שייכו את המשתמש הזה לילד, ולכן אי אפשר לשלוח בקשה.</string>
     <string name="share_failed">משהו השתבש. אפשר לנסות שוב בעוד רגע.</string>
     <string name="share_not_child">שליחת בקשות זמינה רק במשתמש של ילד.</string>
+    <!-- A page the child asked for was approved: Chrome does not reload its block page by itself, so a notification opens it. -->
+    <string name="approved_channel">אישורים מההורים</string>
+    <string name="approved_title">ההורים אישרו</string>
+    <string name="approved_text">לחיצה תפתח את %1$s</string>
 </resources>

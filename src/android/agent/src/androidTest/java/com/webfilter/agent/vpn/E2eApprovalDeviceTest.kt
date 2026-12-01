@@ -106,13 +106,28 @@ class E2eApprovalDeviceTest {
                 while (System.currentTimeMillis() < end && (chromeAt == 0L || tlsAt == 0L)) {
                     if (chromeAt == 0L && chromeAllows()) { chromeAt = System.currentTimeMillis(); Log.i("WFE2E", "chrome_policy_allows_ms=$chromeAt") }
                     // counted as open only when the tunnel itself let the connection through (its "allowed" counter rose)
-                    if (tlsAt == 0L && chromeAt != 0L && tlsOpens() && (stats()["allowed"] ?: 0) > allowedBefore) { tlsAt = System.currentTimeMillis(); Log.i("WFE2E", "tls_opens_ms=$tlsAt") }
+                    val attempt = System.currentTimeMillis()
+                    if (tlsAt == 0L && chromeAt != 0L && tlsOpens() && (stats()["allowed"] ?: 0) > allowedBefore) {
+                        tlsAt = System.currentTimeMillis()
+                        // the attempt's start says whether the wait was for the veto or for the handshake itself
+                        Log.i("WFE2E", "tls_opens_ms=$tlsAt attempt_started_ms=$attempt handshake_ms=${tlsAt - attempt}")
+                    }
                     Thread.sleep(if (chromeAt == 0L) 200 else 50) // the child is not hammered while it waits for its policy
                 }
                 assertTrue("chrome policy allowed", chromeAt != 0L)
                 assertTrue("TLS to the site opens", tlsAt != 0L)
             }
-            else -> throw AssertionError("pass -e phase prepare|share|wait")
+            "chromeFilters" -> {
+                // Probe of Chrome's own URL filter semantics: writes the given lists over the agent's (the next policy apply
+                // restores them). -e block a,b -e allow c,d ; the person then opens URLs in Chrome and sees which are blocked.
+                val current = dpm(ctx).getApplicationRestrictions(adminComponent(ctx), "com.android.chrome")
+                fun list(name: String) = args.getString(name)?.split(',')?.filter { it.isNotBlank() }?.toTypedArray() ?: emptyArray()
+                current.putStringArray("URLBlocklist", list("block"))
+                current.putStringArray("URLAllowlist", list("allow"))
+                dpm(ctx).setApplicationRestrictions(adminComponent(ctx), "com.android.chrome", current)
+                Log.i("WFE2E", "chrome filters set: block=${list("block").toList()} allow=${list("allow").toList()}")
+            }
+            else -> throw AssertionError("pass -e phase prepare|share|wait|chromeFilters")
         }
     }
 

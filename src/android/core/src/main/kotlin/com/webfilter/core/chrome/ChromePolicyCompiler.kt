@@ -65,6 +65,8 @@ class ChromePolicyCompiler(
         var unverified = false
         var note = ""
         var narrowed = false
+        /** A page approval written as a plain prefix: the sibling paths it also opens are accepted ([ChromeEnforcement.Wider]). */
+        var opensSiblings = false
         val isAllow get() = action == RuleAction.Allow
         val isBlock get() = action == RuleAction.Block
 
@@ -176,11 +178,14 @@ class ChromePolicyCompiler(
             if (action == RuleAction.Block) {
                 if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
                 else e.set(listOf(filter(path)), ChromeEnforcement.Stricter, ChromeFindingReason.PathBlockIsAPrefixInChrome, unverified = true,
-                    note = "The engine stops at a path-segment boundary; the filter is read as a plain prefix and also blocks ${path}x (assumption, see ChromeUrlFilterModel).")
+                    note = "The engine stops at a path-segment boundary; Chrome's filter is a plain prefix (checked in real Chrome, 2026-12-01) and also blocks ${path}x. Whether Chrome compares the path case-insensitively is not checked.")
             } else {
                 if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
-                else e.set(listOf(filter("$path/")), ChromeEnforcement.Stricter, ChromeFindingReason.PathAllowNeedsTrailingSlash, unverified = true,
-                    note = "Written as $path/ so that a plain-prefix reading cannot open ${path}x; $path itself is not opened.")
+                else {
+                    e.set(listOf(filter(path)), ChromeEnforcement.Wider, ChromeFindingReason.PathAllowAlsoOpensSiblings,
+                        note = "Chrome's prefix also opens ${path}x (paths of this host that continue $path without a '/').")
+                    e.opensSiblings = true
+                }
             }
         }
 
@@ -263,6 +268,10 @@ class ChromePolicyCompiler(
             return hosts.flatMap { h -> paths.map { p -> "https://" + (if (f.hostKind == HostKind.IPv6) "[$h]" else h) + port + p + query } }
         }
 
+        /** True when [url] is a sibling path that the page approval behind [allow] opens by the accepted widening, and only that. */
+        fun opensAsSibling(allow: ChromeUrlFilter, url: NormalizedUrl): Boolean =
+            ChromeUrlFilter.isSiblingPath(allow, url.path) && entries.any { it.opensSiblings && allow in it.filters }
+
         /**
          * Narrows or drops every allow that lets Chrome open a URL the engine blocks, until none does. A narrowed allow is the
          * exact host (Chrome ranks it above the same host with subdomains); an allow that still leaks is dropped.
@@ -278,6 +287,8 @@ class ChromePolicyCompiler(
                     if (engineAllows(url)) continue
                     val verdict = model.evaluate(url)
                     if (verdict.blocked) continue
+                    // The one widening that is accepted: a page approval opening its sibling paths. Any other URL is a leak.
+                    if (verdict.decidingAllows.all { opensAsSibling(it, url) }) continue
                     for (a in verdict.decidingAllows) leaks.getOrPut(a) { LinkedHashSet() }.addAll(verdict.strongestBlocks)
                 }
                 if (leaks.isEmpty()) return

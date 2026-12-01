@@ -201,16 +201,40 @@ class ChromePolicyCompilerTest {
     }
 
     @Test
-    fun path_allow_is_written_with_a_trailing_slash_so_that_a_prefix_reading_cannot_open_a_sibling() {
+    fun an_approved_page_opens_in_chrome_and_its_sibling_paths_are_the_accepted_widening() {
+        // The parents' decision of 2026-12-01: the approved page must open; Chrome's plain prefix then also opens /schoolbus.
         val f = Fixture(mode = FilterMode.Allowlist, rules = listOf(allow("r", PatternType.Prefix, "example.com/school")))
         table("allowlist + prefix allow", f, mapOf(
-            "https://example.com/school/" to "same", "https://example.com/school/x" to "same", "https://example.com/school" to "stricter",
-            "https://example.com/schoolbus" to "same", "https://example.com/" to "same", "https://sub.example.com/school/x" to "same"))
-        assertContains(f.compilation.policies.urlAllowlist, "example.com/school/")
-        assertFalse("example.com/school" in f.compilation.policies.urlAllowlist)
-        assertEquals(ChromeFindingReason.PathAllowNeedsTrailingSlash, f.finding("r").reason)
-        // Even if Chrome compared paths exactly, nothing is opened that the engine blocks (only less than the engine allows).
-        assertTrue(f.chromeBlocks("https://example.com/schoolbus", pathPrefix = false, pathCaseSensitive = false))
+            "https://example.com/school" to "same", "https://example.com/school/" to "same", "https://example.com/school/x" to "same",
+            "https://example.com/schoolbus" to "LOOSER", "https://example.com/" to "same", "https://example.com/schoo" to "same",
+            "https://sub.example.com/school/x" to "same"))
+        assertContains(f.compilation.policies.urlAllowlist, "example.com/school")
+        val finding = f.finding("r")
+        assertEquals(ChromeFindingReason.PathAllowAlsoOpensSiblings, finding.reason)
+        assertEquals(ChromeEnforcement.Wider, finding.enforcement)
+        assertFalse(finding.dependsOnUnverifiedChrome, "checked in real Chrome on 2026-12-01")
+        assertTrue(explainedLooser(f.decider.url(f.view, "kid", "https://example.com/schoolbus", NOW), f.compilation,
+            f.urls.tryNormalize("https://example.com/schoolbus")), "the sibling is the reported, accepted widening")
+    }
+
+    @Test
+    fun a_page_approval_does_not_open_a_more_specific_block_on_its_own_path() {
+        // The widening is about sibling paths only: a block deeper in the approved page still wins in Chrome.
+        val f = Fixture(mode = FilterMode.Blocklist, rules = listOf(
+            allow("page", PatternType.Prefix, "example.com/explore"), block("deep", PatternType.Prefix, "example.com/explore/private")))
+        table("page approval + deeper block", f, mapOf(
+            "https://example.com/explore" to "same", "https://example.com/explore/private/x" to "same"))
+    }
+
+    @Test
+    fun a_page_approval_under_a_blocked_site_opens_the_page_and_keeps_the_rest_of_the_site_closed() {
+        // The case seen in real Chrome: tiktok.com blocked by a category, the parents approve the page /explore only.
+        val f = Fixture(mode = FilterMode.Blocklist, rules = listOf(
+            block("site", PatternType.Domain, "tiktok.com"), allow("page", PatternType.Prefix, "www.tiktok.com/explore")))
+        table("blocked site + page approval", f, mapOf(
+            "https://www.tiktok.com/explore" to "same", "https://www.tiktok.com/explore/x" to "same",
+            "https://www.tiktok.com/" to "same", "https://www.tiktok.com/exploration" to "same", "https://tiktok.com/explore" to "same",
+            "https://www.tiktok.com/explorex" to "LOOSER"))
     }
 
     @Test

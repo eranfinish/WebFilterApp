@@ -83,6 +83,18 @@ fun ChromeFinding.reaches(url: com.webfilter.core.urls.NormalizedUrl): Boolean =
  * to an allow is a leak, not a reported gap.
  */
 fun explainedLooser(engine: com.webfilter.core.decisions.DecisionResult, c: ChromeCompilation, url: com.webfilter.core.urls.NormalizedUrl?): Boolean {
+    // The accepted widening of a page approval: Chrome also opens the sibling paths of the approved page on that host.
+    // The same test the compiler applies: every allow that decides the URL in Chrome is a page approval's filter, and the URL is
+    // one of its sibling paths. A looser result decided by any other allow is a leak.
+    if (url != null) {
+        val wider = c.findings.filter { it.enforcement == ChromeEnforcement.Wider }.flatMap { it.filters }.mapNotNull { ChromeUrlFilter.parse(it) }.toSet()
+        if (wider.isNotEmpty()) {
+            val p = c.policies
+            val verdict = ChromeUrlFilterModel(p.urlBlocklist.map { ChromeUrlFilter.parse(it)!! }, p.urlAllowlist.map { ChromeUrlFilter.parse(it)!! }).evaluate(url)
+            if (!verdict.blocked && verdict.decidingAllows.isNotEmpty() &&
+                verdict.decidingAllows.all { it in wider && ChromeUrlFilter.isSiblingPath(it, url.path) }) return true
+        }
+    }
     if (engine.reason == com.webfilter.core.decisions.ReasonCode.BlockedIpLiteral)
         return c.findings.any { it.reason == ChromeFindingReason.IpLiteralGateNotExpressible && it.enforcement == ChromeEnforcement.NotEnforceable }
     val id = engine.ruleId ?: return false
