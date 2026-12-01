@@ -27,4 +27,55 @@
     <string name="policy_applied">הוחל: %1$s</string>
     <string name="policy_failed">נכשל: %1$s</string>
     <string name="policy_missing">חסר בגרסת אנדרואיד זו: %1$s</string>
+
+    <!-- Account names reported to the parents' computer -->
+    <string name="account_name_parent">ההורים (משתמש ראשי)</string>
+    <string name="account_name_user">משתמש מספר %1$d</string>
+
+    <!-- Link to the parents' computer -->
+    <string name="hub_title">החיבור למחשב ההורים</string>
+    <string name="hub_not_paired">עדיין לא מחובר למחשב ההורים</string>
+    <string name="hub_paired">מחובר למחשב ההורים: %1$s</string>
+    <string name="hub_state_connected">הקשר פעיל</string>
+    <string name="hub_state_offline">אין קשר כרגע. ההגדרות האחרונות ממשיכות לפעול.</string>
+    <string name="hub_state_connecting">מתחבר…</string>
+    <string name="hub_revoked">המחשב של ההורים ביטל את החיבור של המכשיר הזה. ההגדרות האחרונות ממשיכות לפעול. צריך לחבר מחדש.</string>
+    <string name="hub_last_sync">עדכון אחרון: %1$s (גרסה %2$d)</string>
+    <string name="hub_never_synced">עוד לא התקבלו הגדרות</string>
+    <string name="hub_pair_button">חיבור למחשב ההורים</string>
+    <string name="hub_repair_button">חיבור מחדש</string>
+
+    <!-- Pairing screen -->
+    <string name="pair_title">חיבור למחשב ההורים</string>
+    <string name="pair_intro">במחשב ההורים, במסך החיבור, מוצגים קוד וקוד QR. אפשר לסרוק את הקוד או להקליד כתובת וקוד.</string>
+    <string name="pair_scan">סריקת קוד QR</string>
+    <string name="pair_address_label">כתובת המחשב (למשל 192.168.1.5)</string>
+    <string name="pair_code_label">קוד חיבור</string>
+    <string name="pair_connect">חיבור</string>
+    <string name="pair_working">מתחבר…</string>
+    <string name="pair_done">החיבור הצליח</string>
+    <string name="pair_scan_bad">הקוד שנסרק לא מתאים ל-WebFilter</string>
+    <string name="pair_bad_input">יש להקליד כתובת וקוד חיבור תקינים</string>
+    <string name="pair_failed_unreachable">אי אפשר להגיע למחשב ההורים. יש לוודא שהוא דלוק, באותה רשת, ושהכתובת נכונה.</string>
+    <string name="pair_failed_code">הקוד לא התקבל. ייתכן שהוא שגוי, פג תוקף או כבר נוצל. יש להציג קוד חדש במחשב ההורים.</string>
+    <string name="pair_failed_hub_proof">המחשב שענה לא הוכיח שהוא מחשב ההורים. לא מחברים.</string>
+    <string name="pair_failed_cert">התעודה של המחשב לא התקבלה. לא מחברים.</string>
+    <string name="pair_failed_other">החיבור נכשל. אפשר לנסות שוב.</string>
+    <string name="pair_not_device_owner">אפשר לחבר רק ממשתמש ההורים של המכשיר.</string>
+    <string name="back">חזרה</string>
+
+    <!-- Site requests from the share menu -->
+    <string name="share_title">בקשה מההורים</string>
+    <string name="share_sending">הבקשה נשלחת…</string>
+    <string name="share_close">סגירה</string>
+    <string name="share_sent">הבקשה נשלחה להורים. אם יאשרו, הדף ייפתח לבד.</string>
+    <string name="share_merged">כבר ביקשת את זה. הבקשה מחכה להורים.</string>
+    <string name="share_rate_limited">שלחת הרבה בקשות בשעה האחרונה. אפשר לנסות שוב מאוחר יותר.</string>
+    <string name="share_cooldown">ההורים סירבו לבקשה הזו לפני זמן קצר. אפשר לבקש שוב בעוד שעה.</string>
+    <string name="share_queued">הבקשה נשמרה ותגיע להורים כשהמכשיר יתחבר שוב.</string>
+    <string name="share_no_address">לא נמצאה כתובת אתר בטקסט ששותף.</string>
+    <string name="share_not_paired">המכשיר עדיין לא מחובר למחשב ההורים, ולכן אי אפשר לשלוח בקשה.</string>
+    <string name="share_not_linked">ההורים עדיין לא שייכו את המשתמש הזה לילד, ולכן אי אפשר לשלוח בקשה.</string>
+    <string name="share_failed">משהו השתבש. אפשר לנסות שוב בעוד רגע.</string>
+    <string name="share_not_child">שליחת בקשות זמינה רק במשתמש של ילד.</string>
 </resources>

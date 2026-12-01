@@ -6,7 +6,8 @@ namespace WebFilter.Admin.ViewModels;
 
 /// <summary>
 /// Checks an approved app before it is sent. The engine matches <c>path</c> against the program's full path and
-/// <c>package</c> against a Store app's package family name, both ignoring case (Decider's app match).
+/// <c>package</c> against a Store app's package family name or an Android package name (com.example.app), both ignoring
+/// case (Decider's app match).
 /// </summary>
 internal static partial class AppRuleValidator
 {
@@ -43,6 +44,13 @@ internal static partial class AppRuleValidator
             case "package":
                 // A full package name (name_version_arch_resource_publisher) is accepted as its family name.
                 if (FullName().Match(text) is { Success: true } full) text = $"{full.Groups[1].Value}_{full.Groups[2].Value}";
+                // An Android application id is typed lowercase (Core's PackageNames.IsAndroidPackage): text with a capital
+                // is read as a mistyped family name, which is what a Windows parent more likely meant.
+                if (AndroidPackage().IsMatch(text) && text.Length <= 255)
+                {
+                    value = text;
+                    return true;
+                }
                 if (!FamilyName().IsMatch(text))
                 {
                     error = Strings.Validation_AppPackageForm;
@@ -61,6 +69,9 @@ internal static partial class AppRuleValidator
 
     [GeneratedRegex(@"^[A-Za-z0-9.\-]{3,50}_[0-9a-hjkmnp-tv-z]{13}$", RegexOptions.IgnoreCase)]
     private static partial Regex FamilyName();
+
+    [GeneratedRegex(@"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", RegexOptions.CultureInvariant)]
+    private static partial Regex AndroidPackage();
 }
 
 /// <summary>

@@ -28,6 +28,14 @@ object PrivateDns {
     const val SPECIFIER_KEY = "private_dns_specifier"
     const val MODE_HOSTNAME = "hostname"
 
+    /**
+     * The plain-DNS (port 53) addresses of the same family resolver as [HOST] (Cloudflare Families, malware and adult blocking):
+     * the one place they are written. The tunnel sends EVERY UDP datagram to port 53 here, whatever address the app asked,
+     * so an app cannot reach an unfiltered resolver (or the network's own) over plain DNS. IPv4 first: they are tried in this
+     * order, and the tunnel's own IPv4 path is the one that exists on every network.
+     */
+    val FAMILY_RESOLVERS: List<String> = listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")
+
     fun settings(): List<Pair<String, String>> = listOf(MODE_KEY to MODE_HOSTNAME, SPECIFIER_KEY to HOST)
 }
 

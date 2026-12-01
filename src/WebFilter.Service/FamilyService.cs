@@ -269,6 +269,7 @@ public sealed class FamilyService : IDisposable
         hub.Ingest(SyncMapper.FromDto(dto with { DeviceId = deviceId }, id => Devices!.FirstTimeSeen(deviceId, id, now)));
         if (dto.Accounts is { Count: > 0 } accounts)
             hub.ReportAccounts(deviceId, accounts.Select(a => new DeviceAccount(a.AccountId, a.Name, null, a.IsAdmin)), now);
+        hub.ReportCapabilities(deviceId, DeviceCapabilities.Normalize(dto.Capabilities), now);
         Devices!.Touch(deviceId, now);
         return hub.Version;
     });

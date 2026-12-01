@@ -70,18 +70,18 @@ Android נמצא היום מחוץ ל-MVP (MVP-PLAN §2.3). אישור התוכ�
 - **צימוד:** אותו פרוטוקול בדיוק.
   - מפתח P-256 ב-AndroidKeyStore.
   - CSR דרך BouncyCastle.
-  - ההוכחה = `HMAC(code, CSR ‖ SHA-256(תעודת השרת))`. **התעודה היא העלה של TLS, לא ה-CA**, כמו שהקוד ב-`HubLink.cs` עושה. ההערה ב-`HubApi.cs` שגויה, ומתקנים אותה.
+  - ההוכחה = `HMAC(code, CSR ‖ SHA-256(תעודת השרת))`. **התעודה היא העלה של TLS, לא ה-CA**, כמו שהקוד ב-`HubLink.cs` עושה. ההערה ב-`HubApi.cs` הייתה שגויה (✓ תוקנה).
   - TrustManager שמצמיד את ה-CA של מחשב ההורים, ו-HostnameVerifier שמקבל כל תעודה שנחתמה ע"י ה-CA הזה.
   - OkHttp ל-HTTPS ול-SSE.
 
 ### 5. שינויים במחשב ההורים (מינימליים)
-1. **Contracts:** שדה אופציונלי `Capabilities: string[]` ב-`UploadDto` וב-`DeviceDto` (`src/WebFilter.Contracts/Hub/HubApi.cs`, `FamilyBundle.cs`).
+1. **✓ בוצע (android/a4-hub) — Contracts:** שדה אופציונלי `Capabilities: string[]` ב-`UploadDto` וב-`DeviceDto` (`src/WebFilter.Contracts/Hub/HubApi.cs`, `FamilyBundle.cs`).
    - מכשיר בלי השדה נחשב לבעל כל יכולות ה-Windows.
    - רשימה סגורה: `urlDomain`, `urlPath`, `urlRegex`, `youtubeRestricted`, `youtubeChannels`, `youtubeChannelSearch`, `imageSearch`, `aiMode`, `jumpGuard`, `ads`, `searchLog`, `appAllowlist`, `appNetwork`, `screenTime`, `browsingTime`.
    - מתנהלת כמו קודי הסיבה (כלל 8): קוד, סכמה, תוכנית ותרחישים משתנים יחד.
-2. **מסך "מכשירים":** מערכת ההפעלה של המכשיר ומה נאכף בו בפועל. מחרוזות חדשות ב-`Strings.resx`/`Strings.en.resx`/`Strings.Designer.cs`.
-3. **אפליקציות מאושרות:** שדה "שם חבילה" עם ולידציה ב-`RuleValidator`/`SettingsValidator`.
-4. **מסך הצימוד:** קוד QR ליד הקוד: `webfilter://pair?h=<ip1>,<ip2>,<שם>&p=47800&c=<קוד>`. הטאבלט סורק אותו עם ZXing (בלי Play Services), והקלדה ידנית נשארת.
+2. **✓ בוצע — מסך "מכשירים":** מערכת ההפעלה של המכשיר ומה נאכף בו בפועל. מחרוזות חדשות ב-`Strings.resx`/`Strings.en.resx`/`Strings.Designer.cs`.
+3. **✓ בוצע — אפליקציות מאושרות:** שדה "שם חבילה" עם ולידציה ב-`RuleValidator`/`SettingsValidator`.
+4. **חלקי — מסך הצימוד:** (הטקסט של ה-QR ו-`PairingViewModel.QrText` מוכנים ונבדקים; תמונת ה-QR עצמה מחכה להחלטה על ספרייה, כי אין כרגע ספריית QR בפתרון) קוד QR ליד הקוד: `webfilter://pair?h=<ip1>,<ip2>,<שם>&p=47800&c=<קוד>`. הטאבלט סורק אותו עם ZXing (בלי Play Services), והקלדה ידנית נשארת.
 5. **השגת מחשב ההורים:** הסוכן שומר את כל הכתובות שהגיעו ב-QR ומנסה אותן לפי הסדר. אפשר להוסיף פרסום `_webfilter._tcp` ממחשב ההורים, וגילוי ב-`NsdManager`, אם יתברר שצריך.
 
 ### 6. מיקום בריפו וכלים
@@ -116,6 +116,8 @@ Android נמצא היום מחוץ ל-MVP (MVP-PLAN §2.3). אישור התוכ�
   - תנאי סיום: בדיקות UiAutomator מראות שבמשתמש של ילד איפוס, הוספת משתמש והסרת האפליקציה נכשלים.
 - **A4, אכיפת גלישה:** Chrome, VPN של DNS, SafeSearch ו-Restricted, ובקשה בשיתוף.
   - תנאי סיום: צעדי הגלישה של התרחישים עוברים ב-Chrome אמיתי באמולטור. אישור במחשב ההורים פותח את האתר בפחות מ-5 שניות.
+  - **מצב (2026-12-01, ענף `android/a4`, לא מוזג ל-`v2`):** חלקית. מחובר: מהדר המדיניות של Chrome (`ChromePolicyCompiler`, כולל שיעורי בית ונגמר הזמן). וטו אחד בטאנל (`ChildHostVeto`): בלי מדיניות הכול חסום, וטעינה מחדש בלי הפעלה מחדש של הטאנל. DNS: כל UDP 53 מופנה לשרתי Cloudflare Families, ו-DoT (853) עובר רק לשם `family.cloudflare-dns.com`. דיווח יכולות ל-Hub: `urlDomain`, `urlPath`, `youtubeRestricted`, `imageSearch`, `aiMode`. בקשה בשיתוף, כולל שיתוף שני כשהמסך עוד פתוח. בדיקות: JVM עוברות (`:core` 83, `:hub-client` 64, `:agent` 456, `:scenario-runner` 72). באמולטור עוברות A3 10/10, A4 S0–S5 ו-`TunnelDeviceTest` 13/13.
+  - **לא הושג:** תנאי 5 השניות. Chrome לא הופעל, כי מסך התנאים שלו מחכה להורה. נמדדה לחיצת TLS דרך הטאנל: 1 מתוך 3 אתרים מתחת ל-5 שניות, והמדידה באמולטור עמוס לא אמינה. רוב הזמן הולך על חיבור (bind) בין משתמשים, ותוצאת המדידה תלויה בו. לא נבדק עדיין ב-Chrome אמיתי: דף החסימה, SafeSearch, Restricted ונתיבים.
 - **A5, אפליקציות וזמן מסך:** אישור אפליקציות ובקשות, ספירה, אזהרות, השהיה ושיעורי בית, ומכסה משותפת.
   - תנאי סיום: תרחישי multi-device עוברים בין מכונת Windows במעבדה לבין האמולטור.
 - **A6, נגן "הערוצים שלי".**
@@ -162,7 +164,7 @@ Android נמצא היום מחוץ ל-MVP (MVP-PLAN §2.3). אישור התוכ�
 
 - **VPN: טאנל מלא עם forwarder במקום DNS בלבד.** לפי [A0.2](../spikes/A0-2/REPORT.md), טאנל של DNS בלבד לא עובד עם lockdown: תעבורה שמחוץ לטאנל נכשלת ב-`EACCES`. בלי lockdown הוא נכשל פתוח, וזה סותר את כלל 4. [A0.2b](../spikes/A0-2b/REPORT.md) נתן GO מותנה. **מעכשיו, "VPN של DNS" בטבלאות של התוכנית פירושו טאנל מלא, שעונה גם על DNS.** תנאים לפני ייצור:
   - watchdog שמפעיל את הטאנל מחדש (ספייק 21)
-  - ספריית forwarder ברישיון MIT, Apache או BSD, שנבחרת ומורדת רק באישורך
+  - ~~ספריית forwarder ברישיון MIT, Apache או BSD, שנבחרת ומורדת רק באישורך~~ **החלטה שלך (2026-11-30): forwarder בקוד שלנו**, נכתב מחדש ב-Kotlin לפי הממצאים של ספייקים 2b, 26 ו-27. אין תלות חדשה ואין קוד native, ויש שליטה מלאה בחסימה לפי SNI ו-`Host`. התחזוקה עלינו.
   - כלל שכל סוקט של האפליקציה שלנו עובר דרך `protect` או דרך הטאנל
   - מדידה של העלות ושל חלון האתחול על מכשיר אמיתי
 - **תעבורת מערכת של Android** (בדיקת תקינות רשת, DNS של הרשת, Google) יוצאת מחוץ לטאנל גם תחת lockdown. **החלטה: היא מחוץ לתחום המוצר**, בתנאי שספייק 20 יוכיח שאפליקציה רגילה לא יכולה לצאת באותה דרך.

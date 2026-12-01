@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -141,7 +142,10 @@ class ParentScreenActionsTest {
         }
         rule.onNodeWithText("שם הילד").performTextInput("נועם")
         rule.onNodeWithText("יצירת משתמש", useUnmergedTree = true).performClick()
+        // the hub card added in A4 pushes the user rows below the fold of the lazy list
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("הפעלה"))
         rule.onNodeWithText("הפעלה").performClick()
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("מעבר למשתמש"))
         rule.onNodeWithText("מעבר למשתמש").performClick()
         rule.onNodeWithText("דנה").assertIsDisplayed()
         assertEquals(listOf("נועם"), created)

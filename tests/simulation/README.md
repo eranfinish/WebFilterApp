@@ -40,6 +40,8 @@ cd tests/simulation/tools && npm install && npm run validate
 
 **`fixtures/family-android.json`** (חבילת `android` בלבד): noa, yoav ודנה; `pc-parents` (Hub), `pc-kids` (סוכן Windows) ו-`tablet-kids` (סוכן Android, `os: android`): משתמש Android לכל ילד, `accountId` אטום (`android-user-10`), ומשתמש ההורים `android-user-0` מקושר לדנה. אפליקציות לפי **שם חבילה באותיות קטנות** (`com.example.*`, שמות סינתטיים).
 
+**יכולות מכשיר (`capabilities`, אופציונלי ב-`devices` של fixture):** מה המכשיר באמת אוכף, מתוך רשימה סגורה: `urlDomain`, `urlPath`, `urlRegex`, `youtubeRestricted`, `youtubeChannels`, `youtubeChannelSearch`, `imageSearch`, `aiMode`, `jumpGuard`, `ads`, `searchLog`, `appAllowlist`, `appNetwork`, `screenTime`, `browsingTime`. השדה חסר = כל מה שסוכן Windows אוכף. הרשימה מוגדרת בקוד (`Contracts/Hub/DeviceCapabilities`), בסכמה (`$defs/capability`), בתוכנית (`docs/ANDROID-PLAN.md` §5) ובכאן, ומשתנה בכולם יחד כמו קודי הסיבה. אין בה השפעה על החלטות סינון; היא רק מוצגת להורים במסך "מכשירים".
+
 כלל גלובלי קבוע: `mashov.info` — **מותר תמיד**. אפליקציה קבועה: `schoolapp.exe` — מותרת תמיד.
 
 תאריכים שימושיים (2026): 1.11 = יום א' · 6.11 = יום ו' · 7.11 = שבת · 25.10 = יום א', סוף שעון קיץ בישראל (02:00 → 01:00).

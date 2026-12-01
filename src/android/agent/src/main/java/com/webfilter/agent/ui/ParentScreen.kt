@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import com.webfilter.agent.R
 import com.webfilter.agent.model.UserEntry
 import com.webfilter.agent.model.UserKind
+import com.webfilter.agent.sync.SyncStatus
+import com.webfilter.hubclient.HubState
+import java.text.DateFormat
+import java.util.Date
 
 enum class Screen { NOT_DEVICE_OWNER, CHILD_MANAGED, PARENT }
 
@@ -39,6 +43,8 @@ data class ParentUiState(
     val currentUserId: Int = 0,
     /** Resource id of a message to show (success or error), or null. */
     val messageRes: Int? = null,
+    /** The link to the parents' computer; null where it does not apply. */
+    val hub: SyncStatus? = null,
 )
 
 /** The whole UI is Hebrew and forced right-to-left, whatever the device locale is. */
@@ -56,12 +62,13 @@ fun AgentApp(
     onStart: (Int) -> Unit,
     onSwitch: (Int) -> Unit,
     onRefresh: () -> Unit,
+    onPair: () -> Unit = {},
 ) {
     HebrewRtl {
         when (state.screen) {
             Screen.NOT_DEVICE_OWNER -> Message(R.string.not_device_owner)
             Screen.CHILD_MANAGED -> Message(R.string.child_managed)
-            Screen.PARENT -> ParentScreen(state, onCreate, onStart, onSwitch, onRefresh)
+            Screen.PARENT -> ParentScreen(state, onCreate, onStart, onSwitch, onRefresh, onPair)
         }
     }
 }
@@ -81,6 +88,7 @@ fun ParentScreen(
     onStart: (Int) -> Unit,
     onSwitch: (Int) -> Unit,
     onRefresh: () -> Unit,
+    onPair: () -> Unit = {},
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -88,6 +96,7 @@ fun ParentScreen(
         state.messageRes?.let { res ->
             item { Text(stringResource(res)) }
         }
+        item { HubCard(state.hub, onPair) }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,4 +155,46 @@ private fun PolicyLine(line: String) {
         else -> null to line
     }
     Text(if (res == null) rest else stringResource(res, rest), style = MaterialTheme.typography.bodySmall)
+}
+
+/** Paired state, last sync and revoked state of the link to the parents' computer. */
+@Composable
+fun HubCard(status: SyncStatus?, onPair: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.hub_title), style = MaterialTheme.typography.titleMedium)
+            when {
+                status == null || (!status.paired && !status.revoked) -> {
+                    Text(stringResource(R.string.hub_not_paired))
+                    Button(onClick = onPair) { Text(stringResource(R.string.hub_pair_button)) }
+                }
+                status.revoked -> {
+                    Text(stringResource(R.string.hub_revoked))
+                    Button(onClick = onPair) { Text(stringResource(R.string.hub_repair_button)) }
+                }
+                else -> {
+                    Text(stringResource(R.string.hub_paired, status.hubName ?: status.hubAddress ?: ""))
+                    Text(
+                        stringResource(
+                            when (status.state) {
+                                HubState.Connected -> R.string.hub_state_connected
+                                HubState.Offline -> R.string.hub_state_offline
+                                else -> R.string.hub_state_connecting
+                            },
+                        ),
+                    )
+                }
+            }
+            if (status != null && (status.paired || status.revoked)) {
+                val at = status.lastSnapshotAtMillis
+                val version = status.snapshotVersion
+                if (at != null && version != null) {
+                    val text = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at))
+                    Text(stringResource(R.string.hub_last_sync, text, version), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(stringResource(R.string.hub_never_synced), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
 }

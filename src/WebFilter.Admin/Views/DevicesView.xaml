@@ -35,6 +35,7 @@
 
     <DataTemplate x:Key="DeviceRow" DataType="{x:Type vm:DeviceItemViewModel}">
       <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+        <StackPanel>
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition SharedSizeGroup="Name" Width="Auto" />
@@ -71,6 +72,17 @@
                   Command="{Binding DataContext.RevokeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                   Visibility="{Binding IsRevoked, Converter={StaticResource InverseBoolToVisibility}}" />
         </Grid>
+        <!-- What the device really enforces: all of it for a Windows agent, the reported capabilities for any other. -->
+        <StackPanel Margin="16,0,16,8">
+          <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SubtleTextBrush}">
+            <Run Text="{x:Static res:Strings.Devices_Enforced}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding EnforcedText, Mode=OneWay}" />
+          </TextBlock>
+          <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SubtleTextBrush}"
+                     Visibility="{Binding NotEnforcedText, Converter={StaticResource HasValueToVisibility}}">
+            <Run Text="{x:Static res:Strings.Devices_NotEnforced}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding NotEnforcedText, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+        </StackPanel>
       </Border>
     </DataTemplate>
 
@@ -138,6 +150,14 @@
           </TextBlock>
           <Button Content="{x:Static res:Strings.Pairing_NewCode}" Command="{Binding NewCodeCommand}" Style="{StaticResource PrimaryButton}"
                   HorizontalAlignment="Left" Margin="0,10,0,0" Visibility="{Binding IsExpired, Converter={StaticResource BoolToVisibility}}" />
+
+          <!-- The Android agent scans this instead of typing the code (it also carries the hub's addresses). -->
+          <StackPanel Margin="0,14,0,0" HorizontalAlignment="Left"
+                      Visibility="{Binding QrText, Converter={StaticResource HasValueToVisibility}}">
+            <TextBlock Text="{x:Static res:Strings.Pairing_QrLabel}" Style="{StaticResource LabelText}" />
+            <Image Source="{Binding QrText, Converter={StaticResource QrCode}}" Width="200" Height="200" HorizontalAlignment="Left"
+                   RenderOptions.EdgeMode="Aliased" AutomationProperties.Name="{x:Static res:Strings.Pairing_QrLabel}" />
+          </StackPanel>
 
           <!-- Where the other computer reaches this hub. -->
           <WrapPanel Margin="0,14,0,0">

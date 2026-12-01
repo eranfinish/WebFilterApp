@@ -32,6 +32,7 @@
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     <conv:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibility" />
     <conv:HasValueToVisibilityConverter x:Key="HasValueToVisibility" />
+    <conv:QrCodeConverter x:Key="QrCode" />
 
     <!-- Text -->
     <Style x:Key="HeadingText" TargetType="TextBlock">

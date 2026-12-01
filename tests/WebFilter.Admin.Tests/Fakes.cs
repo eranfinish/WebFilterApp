@@ -70,6 +70,9 @@ internal sealed class FakeAdminClient : IAdminClient
 
     public List<string> PairingAddresses { get; } = [.. TestData.HubAddresses];
 
+    /// <summary>The hub computer's name the pairing code result carries (the QR shows it to the new device).</summary>
+    public string? HubName { get; set; } = "PARENTS-PC";
+
     /// <summary>What <see cref="ScanAccounts"/> finds on this computer: added (unlinked) to the hub device when not known yet.</summary>
     public List<AccountDto> LocalAccounts { get; } = [];
 
@@ -100,7 +103,7 @@ internal sealed class FakeAdminClient : IAdminClient
             GetRequests q => new RequestsResult([.. Requests.Where(r => q.Status is null || r.Status == q.Status)]),
             GetEvents => new EventsResult([.. Events]),
             GetDevices => new DevicesResult([.. Devices]),
-            CreatePairingCode => new PairingCodeResult(PairingCode, Status.Now + TimeSpan.FromMinutes(10), TestData.HubPort, [.. PairingAddresses]),
+            CreatePairingCode => new PairingCodeResult(PairingCode, Status.Now + TimeSpan.FromMinutes(10), TestData.HubPort, [.. PairingAddresses], HubName),
             RevokeDevice revoke => Revoke(revoke.DeviceId),
             ReplaceSettings replace => Replace(replace),
             ScanAccounts => Scan(),

@@ -71,7 +71,12 @@ public sealed record WindowsFeaturesDto(bool NotificationsAndSync = true, bool O
 /// <param name="SafeSearch">Per-user policies ForceGoogleSafeSearch (Chrome, Edge) and ForceBingSafeSearch moderate (Edge); no other policy.</param>
 public sealed record BaselineDto(bool BlockAdult = true, bool JumpGuard = true, bool BlockAds = true, bool SafeSearch = true);
 
-public sealed record DeviceDto(string Id, string Os, string Role, IReadOnlyList<AccountDto> Accounts);
+/// <param name="Capabilities">
+/// What the device enforces (<see cref="DeviceCapabilities.All"/>), as it last reported. Absent: a Windows agent, which
+/// enforces everything; not written when null, so older bundles and agents look as before.
+/// </param>
+public sealed record DeviceDto(string Id, string Os, string Role, IReadOnlyList<AccountDto> Accounts,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Capabilities = null);
 
 /// <param name="Member">The family member the account is linked to; null until a parent links it.</param>
 /// <param name="Guest">

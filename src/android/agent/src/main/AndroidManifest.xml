@@ -2,6 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- A4 tunnel -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+
+    <!-- A4 integration: hub sync and QR pairing. The camera is optional: the code can be typed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Package visibility (targetSdk 30+): needed to see Chrome for setUninstallBlocked. -->
     <queries>
@@ -9,6 +19,7 @@
     </queries>
 
     <application
+        android:name=".WebFilterApp"
         android:label="@string/app_name"
         android:supportsRtl="true">
 
@@ -34,6 +45,46 @@
             </intent-filter>
         </receiver>
 
+        <!-- A4 integration: pairing screen, share target, always-on admin service, cross-user bridges. -->
+        <activity
+            android:name=".ui.PairingActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".share.ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|layoutDirection|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".admin.AgentAdminService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".bridge.ParentBridgeService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN" />
+
+        <service
+            android:name=".bridge.ChildBridgeService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN" />
+        <!-- end A4 integration -->
+
         <receiver
             android:name=".admin.BootReceiver"
             android:exported="true">
@@ -41,5 +92,27 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- A4 tunnel: the always-on lockdown VPN in its own process (:vpn), its watchdog in the main process. -->
+        <service
+            android:name=".vpn.TunnelVpnService"
+            android:process=":vpn"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".vpn.WatchTarget"
+            android:process=":vpn"
+            android:exported="false" />
+        <service
+            android:name=".vpn.TunnelWatchdogService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
     </application>
 </manifest>

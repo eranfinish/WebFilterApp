@@ -2468,6 +2468,15 @@ namespace WebFilter.Admin.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to בטאבלט או בטלפון: סרקו את הקוד הזה.
+        /// </summary>
+        public static string Pairing_QrLabel {
+            get {
+                return ResourceManager.GetString("Pairing_QrLabel", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to הקוד בתוקף עוד {0}.
         /// </summary>
         public static string Pairing_ValidFor {
@@ -3089,7 +3098,7 @@ namespace WebFilter.Admin.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to אפליקציה מהחנות.
+        ///   Looks up a localized string similar to אפליקציה (שם חבילה).
         /// </summary>
         public static string AppMatch_package {
             get {
@@ -5205,6 +5214,166 @@ namespace WebFilter.Admin.Resources {
         public static string AutoBackup_Error_Write {
             get {
                 return ResourceManager.GetString("AutoBackup_Error_Write", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימה לפי דומיין.
+        /// </summary>
+        public static string Capability_urlDomain {
+            get {
+                return ResourceManager.GetString("Capability_urlDomain", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימה לפי נתיב באתר.
+        /// </summary>
+        public static string Capability_urlPath {
+            get {
+                return ResourceManager.GetString("Capability_urlPath", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to כללים מתקדמים (ביטוי רגולרי).
+        /// </summary>
+        public static string Capability_urlRegex {
+            get {
+                return ResourceManager.GetString("Capability_urlRegex", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to YouTube במצב מוגבל.
+        /// </summary>
+        public static string Capability_youtubeRestricted {
+            get {
+                return ResourceManager.GetString("Capability_youtubeRestricted", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to אישור ערוצי YouTube.
+        /// </summary>
+        public static string Capability_youtubeChannels {
+            get {
+                return ResourceManager.GetString("Capability_youtubeChannels", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חיפוש ערוצים ב-YouTube.
+        /// </summary>
+        public static string Capability_youtubeChannelSearch {
+            get {
+                return ResourceManager.GetString("Capability_youtubeChannelSearch", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימת חיפוש תמונות.
+        /// </summary>
+        public static string Capability_imageSearch {
+            get {
+                return ResourceManager.GetString("Capability_imageSearch", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימת מצב AI של גוגל.
+        /// </summary>
+        public static string Capability_aiMode {
+            get {
+                return ResourceManager.GetString("Capability_aiMode", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to הגנה מקפיצה בין אתרים.
+        /// </summary>
+        public static string Capability_jumpGuard {
+            get {
+                return ResourceManager.GetString("Capability_jumpGuard", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימת פרסומות.
+        /// </summary>
+        public static string Capability_ads {
+            get {
+                return ResourceManager.GetString("Capability_ads", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to תיעוד חיפושים.
+        /// </summary>
+        public static string Capability_searchLog {
+            get {
+                return ResourceManager.GetString("Capability_searchLog", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to אפליקציות מאושרות.
+        /// </summary>
+        public static string Capability_appAllowlist {
+            get {
+                return ResourceManager.GetString("Capability_appAllowlist", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to חסימת רשת לאפליקציות.
+        /// </summary>
+        public static string Capability_appNetwork {
+            get {
+                return ResourceManager.GetString("Capability_appNetwork", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to זמן מסך.
+        /// </summary>
+        public static string Capability_screenTime {
+            get {
+                return ResourceManager.GetString("Capability_screenTime", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to זמן גלישה.
+        /// </summary>
+        public static string Capability_browsingTime {
+            get {
+                return ResourceManager.GetString("Capability_browsingTime", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to מה נאכף במכשיר הזה.
+        /// </summary>
+        public static string Devices_Enforced {
+            get {
+                return ResourceManager.GetString("Devices_Enforced", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to לא נאכף.
+        /// </summary>
+        public static string Devices_NotEnforced {
+            get {
+                return ResourceManager.GetString("Devices_NotEnforced", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to הכול, כמו במחשב Windows.
+        /// </summary>
+        public static string Devices_EnforcedAll {
+            get {
+                return ResourceManager.GetString("Devices_EnforcedAll", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to שום דבר.
+        /// </summary>
+        public static string Devices_EnforcedNothing {
+            get {
+                return ResourceManager.GetString("Devices_EnforcedNothing", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to מכשיר דיווח מה הוא אוכף.
+        /// </summary>
+        public static string AdminChange_capabilities_updated {
+            get {
+                return ResourceManager.GetString("AdminChange_capabilities_updated", resourceCulture);
             }
         }
     }

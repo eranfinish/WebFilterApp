@@ -19,6 +19,27 @@ public static class RuleValidator
         return DnrPatterns.LimitError(rule);
     }
 
+    /// <summary>
+    /// Why <paramref name="rule"/> cannot be used, or null when it is fine. A <c>package</c> value must be a Windows package
+    /// family name or an Android application id (<see cref="PackageNames"/>); paths and publishers are checked by the admin
+    /// app, and only that they are not blank here.
+    /// </summary>
+    public static string? Validate(AppRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        if (string.IsNullOrWhiteSpace(rule.Value)) return "The app has no value.";
+        if (rule.Match == AppMatchType.Package && !PackageNames.IsValid(rule.Value))
+            return $"'{rule.Value}' is neither an Android package name (lowercase, e.g. com.example.app) nor a Windows package family name.";
+        return null;
+    }
+
+    /// <exception cref="ArgumentException">The app rule is not valid; the message says why.</exception>
+    public static void EnsureValid(AppRule rule)
+    {
+        if (Validate(rule) is { } error)
+            throw new ArgumentException($"App rule '{rule.Id}': {error}", nameof(rule));
+    }
+
     /// <exception cref="ArgumentException">The rule is not valid; the message says why.</exception>
     public static void EnsureValid(Rule rule)
     {

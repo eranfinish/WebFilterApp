@@ -10,8 +10,8 @@ namespace WebFilter.Contracts.Hub;
 
 /// <summary>
 /// POST /v1/pair. <paramref name="Proof"/> = base64(HMAC-SHA256(key = pairing code, data = CSR bytes ‖ SHA-256 of the
-/// hub CA certificate the agent saw in the TLS handshake)). A man in the middle presents another certificate, so the
-/// proof fails without anyone learning the code.
+/// hub's TLS leaf certificate, the one the agent saw in the handshake — not the CA)). A man in the middle presents
+/// another certificate, so the proof fails without anyone learning the code.
 /// </summary>
 public sealed record PairRequest(string DeviceId, string DeviceName, string Os, string CsrBase64, string Proof);
 
@@ -45,7 +45,12 @@ public sealed record DecisionDto(string Id, string Member, string Device, string
 
 /// <summary>POST /v1/upload: what the agent has not delivered yet. Idempotent: usage minutes merge; events and requests carry ids.</summary>
 /// <param name="Accounts">Accounts seen on the device, so the hub can offer to link them to family members.</param>
-public sealed record UploadDto(string DeviceId, IReadOnlyList<UsageDto> Usage, IReadOnlyList<UploadEventDto> Events, IReadOnlyList<RequestDto> QueuedRequests, IReadOnlyList<AccountDto>? Accounts = null);
+/// <param name="Capabilities">
+/// What the device enforces, from <see cref="DeviceCapabilities.All"/>; absent (a Windows agent) means everything a Windows
+/// agent enforces. The hub keeps it with the device and shows it; an empty list means nothing is enforced.
+/// </param>
+public sealed record UploadDto(string DeviceId, IReadOnlyList<UsageDto> Usage, IReadOnlyList<UploadEventDto> Events, IReadOnlyList<RequestDto> QueuedRequests, IReadOnlyList<AccountDto>? Accounts = null,
+    IReadOnlyList<string>? Capabilities = null);
 
 /// <param name="EventId">Unique per device; the hub ignores ids it has already stored.</param>
 public sealed record UploadEventDto(string EventId, EventDto Event);

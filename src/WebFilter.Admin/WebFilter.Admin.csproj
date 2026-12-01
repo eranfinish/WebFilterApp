@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Pairing QR for the Android agent (MIT; approved 2026-11-30). Only its module matrix is used; drawing is WPF. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -41,7 +41,7 @@
 | בדיקות | `dotnet test WebFilter.slnx`: 1,966 עוברות (נכון ל-0.7.22). תוסף: `npm test`, `npm run verify:edge`, `npm run e2e:real` ב-`extension/`. תרחישים: `cd tests/simulation/tools && npm run validate` |
 | מעבדה (Hyper-V) | `lab-hub` (Windows Pro), `lab-kids` (Windows Home). הוראות: [LAB-AND-ACCOUNTS.md](LAB-AND-ACCOUNTS.md), [LAB-INSTALLER-CHECKLIST.md](LAB-INSTALLER-CHECKLIST.md). מצב המכונות: `tests/simulation/lab/Get-LabStatus.ps1` |
 | בבית (אצל המשתמש) | מחשב ההורים הוא ה-Hub. מחשב הילד הוא סוכן בגרסה 0.7.22. מחשב הפיתוח `Eran-PC3` הותקן ב-0.7.21 (נבדק 2026-11-15: תפקיד `agent`, מזהי התוסף ריקים, אין מדיניות התקנה כפויה), ועוד לא הועלה ל-0.7.22 ולא צומד מחדש |
-| Android | **ספייקים A0 על אמולטור, אין עדיין קוד מוצר.** תוכנית: [ANDROID-PLAN](ANDROID-PLAN.md). המודל המשולב (DNS פרטי strict מה-DO, טאנל ל-13+, Family Link מתחת ל-13) נבדק בספייקים 24–27. האחרון, [A0-27](../spikes/A0-27/REPORT.md) (2026-11-30), הראה שהווטו של ההורה (SNI/`Host` ב-forwarder ו-Chrome מנוהל) עובד גם כשה-DNS מוצפן. [סעיף 6](#6-סוכן-android-מאושר-לא-התחיל) |
+| Android | **בפיתוח.** A1–A3 (מנוע, לקוח Hub, DPC) מוזגו ל-`v2`. A4 (גלישה: Chrome, טאנל, DNS, בקשה בשיתוף) בענף `android/a4`, חלקי ([ANDROID-PLAN](ANDROID-PLAN.md), A4). תוכנית: [ANDROID-PLAN](ANDROID-PLAN.md). המודל המשולב (DNS פרטי strict מה-DO, טאנל ל-13+, Family Link מתחת ל-13) נבדק בספייקים 24–27. האחרון, [A0-27](../spikes/A0-27/REPORT.md) (2026-11-30), הראה שהווטו של ההורה (SNI/`Host` ב-forwarder ו-Chrome מנוהל) עובד גם כשה-DNS מוצפן. [סעיף 6](#6-סוכן-android-מאושר-לא-התחיל) |
 
 ### גרסאות שחשוב לדעת
 
@@ -232,10 +232,15 @@
 - להתקין **0.7.22** בלחיצה כפולה במחשב ההורים ובמחשב הפיתוח (`Eran-PC3`), ואז לצמד את `Eran-PC3` ממסוף PowerShell **כמנהל** עם קוד חדש מ"מכשירים". אחרי זה אפשר לבדוק בקריאה בלבד שמזהי התוסף נכתבו ב-`appsettings.json` ושמדיניות `ExtensionInstallForcelist` קיימת.
 - החלטה על Android: מתי מתחילים, והתקנת Android Studio.
 
-### 7.3 Android: אחרי ספייק 27
+### 7.3 Android: אחרי A4 (2026-12-01)
 
-- קומיט של ספייק 27 ושל עדכון ANDROID-PLAN סעיף 27 (ממתין לאישור).
-- פתוח מהספייק: מכשיר אמיתי; Family Link; ECH כשהמכשיר מקבל רשומות HTTPS; אפליקציות שמתחברות לפי IP תחת חסימת "אין שם"; connection coalescing של HTTP/2 שעוקף SNI (לא אומת).
+- `android/a4` מחכה לאישור למיזוג ל-`v2` ולדחיפה.
+- **תנאי 5 השניות של A4 לא הושג.** צריך להחליט על חיבור בין משתמשים: חיבור קבוע, timeout קצר עם ניסיון חוזר, או דחיפה שלא חוסמת עדכון חדש יותר. אחרי ההחלטה מודדים שוב באמולטור עם יותר זיכרון ו-Chrome שההורה אישר בו את התנאים.
+- **החלטות אבטחה פתוחות:** DNS over QUIC (UDP 853) לא חסום. אפליקציה יכולה לשלוח את ה-SNI המותר ל-DoT לשרת משלה, ואותו פער קיים ב-443 (נעילה לכתובת יעד לא הוחלטה).
+- **החלטות פתוחות מ-A3/A4:** הוספת משתמש בידי ההורה מול `DISALLOW_ADD_USER`, מנוע regex (RE2J), אזהרה ב-Hub על כללים ש-Android לא אוכף, ו-2 ממצאים ב-C# של ה-Hub (`HubCertificates.ChainsTo` מקבל תעודת מכשיר כ-Hub; `HubCore.Accept` לא מאחד בקשות בתור).
+- בדיקת המכשיר `ChildVetoDeviceTest.theChildPolicyFileIsCleanedUp` לא יציבה: ה-watchdog מעלה את הטאנל לפני שהבדיקה רואה אותו כבוי. הבדיקה העיקרית של הווטו עוברת.
+- אמולטור `WF_A3_API31` (5590) רץ עכשיו עם `-memory 3072`. עם 2GB הבדיקות על המסך נכשלו. הוא מצומד ל-Hub, לכן S5 רץ עם `EXPECT_SHARE=share_queued`.
+- פתוח מספייק 27: מכשיר אמיתי; Family Link; ECH כשהמכשיר מקבל רשומות HTTPS; אפליקציות שמתחברות לפי IP תחת חסימת "אין שם"; connection coalescing של HTTP/2 שעוקף SNI (לא אומת).
 
 ### 7.3 חובות ידועים
 
@@ -255,6 +260,7 @@
 
 | תאריך | סשן | מה נעשה | קומיטים | נשאר |
 |---|---|---|---|---|
+| 2026-12-01 | Claude Code (Opus, מנהל סוכני Sonnet), Eran-PC3 | **A4 גלישה, חלקי** (ענף `android/a4`): ב-Admin צימוד ב-QR (QRCoder). מהדר Chrome מחובר. וטו אחד בטאנל שקורא את מדיניות הילד. DNS: כל UDP 53 מופנה ל-Cloudflare Families, ו-DoT מותר רק ל-`family.cloudflare-dns.com`. דיווח יכולות ל-Hub. בקשה בשיתוף. תוקן: שיתוף שני כשמסך השיתוף פתוח הלך לאיבוד (`singleTask` ו-`onNewIntent`). סקריפטי המכשיר פותחים את מסך הנעילה בטאבלט. בדיקות JVM ובדיקות אמולטור עוברות (פירוט ב-ANDROID-PLAN, A4). ה-Hub האמיתי: צימוד, שיוך ילד, מדיניות ובקשה שאושרה עבדו. | `1bbc868`..`11ccc9a` בענף `android/a4` (לא מוזג, לא נדחף) | תנאי 5 השניות (חיבור בין משתמשים), Chrome אמיתי, החלטות ב-[7.3](#73-android-אחרי-a4-2026-12-01) |
 | 2026-11-30 | Claude Code (Opus, מנהל שלושה סוכני Sonnet), Eran-PC3 | **התחלת פיתוח Android בענף `android/dev`** (שלד Gradle ב-`src/android`; Gradle עובד מהמעטפת עם `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\gtmp`, ראו `src/android/README.md`). **A1 מנוע:** פורט ל-Kotlin ב-`:core`, 63 התרחישים המשותפים ו-8 תרחישי Android חדשים (`android.json`, `family-android.json`) עוברים, קורפוס דיפרנציאלי מה-C# (`tests/AndroidCorpus`). **A2 לקוח Hub:** צימוד, mutual TLS עם CA מוצמד ובדיקת EKU, סנכרון, SSE, תור בקשות, ביטול; עבר גם מול ה-Hub האמיתי. **A3 DPC:** DO עם DNS פרטי strict ונעילות, ילד 13+ כ-PO מסונף, מסך הורים בעברית; בדיקות מכשיר באמולטור `WF_A3_API31` מראות שהסרה, הוספת משתמש ואיפוס חסומים בילד. JVM: 170 בדיקות עוברות (אחת מדולגת), מכשיר 10/10. | `1a0f67c`..`6538dc9` בענף `android/dev` (לא מוזג ל-`v2`, לא נדחף) | מיזוג ל-`v2` באישור; החלטות פתוחות: הוספת משתמש בידי ההורה מול `DISALLOW_ADD_USER`, מנוע regex (RE2J), כללים ש-Android לא מיישם, 3 ממצאים ב-C# של ה-Hub; A4 (Chrome וטאנל) |
 | 2026-11-30 | Claude Code (Opus), Eran-PC3 | **ספייק 27** ([REPORT](../spikes/A0-27/REPORT.md), אמולטור API 37, Chrome 145, בלי חשבון Google): הווטו של ההורה אצל ילד מגיל 13 עובד גם כשה-DNS מוצפן. ה-forwarder חוסם לפי SNI ו-`Host`, אחרי שהוא אוסף את ה-ClientHello המלא (ב-Chrome כולם בשתי חבילות). Chrome מנוהל מה-PO (`URLBlocklist`, DoH כבוי, ECH כבוי) מציג דף חסימה. QUIC נדחה ו-Chrome עובר ל-TCP. ECH לא הופיע. ה-DNS המשפחתי ממשיך לחסום (AND), וההורה לא הושפע. בדיקות יחידה 50/50. ממצא: כשחיבור בלי שם מותר, DoH לפי IP עוקף את ה-DNS המשפחתי, ולכן ברירת המחדל היא לחסום. ANDROID-PLAN סעיף 27 עודכן. | (ממתין לאישור) | מכשיר אמיתי; Family Link; ECH עם רשומות HTTPS; אפליקציות שמתחברות לפי IP תחת חסימת "אין שם" |
 | 2026-11-29 | Claude Code (Opus), Eran-PC3 | **החלטה (ANDROID-PLAN, מודל משולב):** אצל ילד מגיל 13 להורה יש ווטו. אתר נפתח רק אם גם ה-DNS המשפחתי וגם הכללים שלנו מאשרים. החסימה נעשית ב-Chrome מנוהל (`URLBlocklist`) ובקריאת SNI/IP ב-forwarder, על המכשיר. שרת DoT ב-Hub לא נבחר. נרשם גם שלב מותנה, שעוד לא אושר לביצוע: הסרת Family Link אצל ילד מתחת לגיל 13 אחרי שהסינון שלנו יוכח על הטאבלט. המשמעות היא משתמש בלי חשבון Google | אין (מחכה לאישור) | ECH במדיניות Chrome, חסימת QUIC, חסימה לפי IP; אין רשימת היתרים ב-Cloudflare; ווטו אצל ילד מתחת לגיל 13 לא נבדק; הכלל של Google לגבי ילד מתחת לגיל 13 ומשתמש בלי חשבון: לבדוק |

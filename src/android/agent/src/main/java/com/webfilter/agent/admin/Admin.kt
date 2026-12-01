@@ -23,6 +23,8 @@ import com.webfilter.agent.policy.MissingCapability
 import com.webfilter.agent.policy.PolicyReport
 import com.webfilter.agent.policy.PrivateDns
 import com.webfilter.agent.policy.Role
+import com.webfilter.agent.vpn.AlwaysOn
+import com.webfilter.agent.vpn.Watchdog
 
 const val TAG = "WFAgent"
 
@@ -33,10 +35,12 @@ const val AFFILIATION_ID = "webfilter-family-device"
 class AgentAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
     }
 
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
     }
 }
 
@@ -44,6 +48,9 @@ class AgentAdminReceiver : DeviceAdminReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         PolicyApplier.applyForCurrentUser(context)
+        AgentRuntime.start(context)
+        // In a child user the tunnel's watchdog starts here too (applyChild asks for it as well; both are idempotent).
+        if (dpm(context).isProfileOwnerApp(context.packageName)) Watchdog.start(context)
     }
 }
 
@@ -144,6 +151,14 @@ object PolicyApplier {
                 failed["uninstall blocked $pkg"] = e.toString()
             }
         }
+        // The tunnel: always-on with lockdown (fail closed while it is down), then the watchdog that brings it back after a kill.
+        when (val r = AlwaysOn.ensure(ctx)) {
+            is AlwaysOn.Result.Enabled -> applied += "always-on vpn lockdown (changed=${r.changed})"
+            AlwaysOn.Result.NotAnOwner -> failed["always-on vpn"] = "not an owner"
+            is AlwaysOn.Result.Failed -> failed["always-on vpn"] = r.reason
+        }
+        Watchdog.start(ctx)
+        applied += "watchdog start requested"
         return PolicyReport(applied, failed, missing)
     }
 
@@ -184,7 +199,9 @@ class UserDirectory(private val ctx: Context) {
         return UserFacts(
             userId = idOf(h), serial = serial, isSystemUser = system,
             isAffiliatedTarget = serial in affiliated, nameWeStored = prefs.childName(serial),
-            isRunning = try { um.isUserRunning(h) } catch (e: Exception) { false },
+            // UserManager.isUserRunning needs INTERACT_ACROSS_USERS for another user (API 31: refused, read as "stopped"); the device
+            // owner's bind-target list holds running users only, so membership in it is proof enough.
+            isRunning = serial in affiliated || try { um.isUserRunning(h) } catch (e: Exception) { false },
         )
     }
 }

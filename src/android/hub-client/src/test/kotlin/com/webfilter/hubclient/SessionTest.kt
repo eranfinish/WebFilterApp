@@ -29,6 +29,16 @@ class SessionTest {
         device.open(timings).also { sessions += it; it.start() }
 
     @Test
+    fun theDelegatesCapabilitiesGoWithTheUpload() {
+        val withCaps = PairedDevice(hub)
+        withCaps.delegate.capabilitiesToReport = listOf("urlDomain", "urlPath")
+        started(withCaps)
+        assertNotNull(withCaps.delegate.snapshots.poll(5, TimeUnit.SECONDS))
+        assertEquals(listOf("urlDomain", "urlPath"), hub.uploads.first().capabilities)
+        assertTrue("\"capabilities\":[\"urlDomain\",\"urlPath\"]" in hub.rawUploads.first())
+    }
+
+    @Test
     fun uploadsWhatTheAgentHasThenFetchesTheSnapshotAndHandsTheBundleOverRaw() {
         val device = PairedDevice(hub)
         device.delegate.nextUpload = PendingUpload(
@@ -48,6 +58,8 @@ class SessionTest {
         assertEquals(listOf(100L, 101L), upload.usage.single().minutes)
         assertEquals("e1", upload.events.single().eventId)
         assertEquals(listOf("android-user:10", "android-user:0"), upload.accounts!!.map { it.accountId })
+        assertEquals(null, upload.capabilities, "an agent that reports none writes no field (a Windows agent)")
+        assertTrue("capabilities" !in hub.rawUploads.first())
         // Upload comes before the snapshot, as in HubSyncService.
         val paths = hub.requests.map { it.path!! }.filter { it.startsWith("/v1/upload") || it.startsWith("/v1/snapshot") }
         assertTrue(paths.first().startsWith("/v1/upload") && paths[1].startsWith("/v1/snapshot"), paths.toString())
@@ -249,6 +261,9 @@ class SessionTest {
         // The C# records are positional: a missing list is null and the hub throws, so every list must be written.
         val empty = Json.parseToJsonElement(HubJson.encodeToString(UploadDto.serializer(), UploadDto("d"))).jsonObject
         assertEquals(setOf("deviceId", "usage", "events", "queuedRequests"), empty.keys)
+        val withCaps = Json.parseToJsonElement(HubJson.encodeToString(UploadDto.serializer(), UploadDto("d", capabilities = listOf("urlDomain", "urlPath")))).jsonObject
+        assertEquals(setOf("deviceId", "usage", "events", "queuedRequests", "capabilities"), withCaps.keys)
+        assertEquals("""["urlDomain","urlPath"]""", withCaps.getValue("capabilities").toString())
         val account = Json.parseToJsonElement(HubJson.encodeToString(AccountDto.serializer(), AccountDto("android-user:10", "Kid", isAdmin = false))).jsonObject
         assertEquals(setOf("accountId", "name", "isAdmin"), account.keys, "member (null) and guest (false) are not written")
         val request = Json.parseToJsonElement(HubJson.encodeToString(RequestDto.serializer(), RequestDto("", "kid", "d", "app", "Com.Foo", "com.foo", null, null, "2026-11-30T10:00:00Z", "pending"))).jsonObject
