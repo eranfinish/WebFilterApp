@@ -42,19 +42,35 @@ class ShareActivity : ComponentActivity() {
         if (savedInstanceState == null) send(intent)
     }
 
+    /**
+     * A second share while this screen is still open is delivered here (`singleTask` in the manifest; without it Android only
+     * brings the open task to the front and drops the new intent): it is a new request, so it
+     * is sent and its own outcome shown. Without this the new share was dropped and the previous outcome stayed on screen.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        send(intent)
+    }
+
+    /** Which share the screen shows; a result of an earlier share that arrives late is not shown over a newer one. */
+    private var generation = 0
+
     private fun send(intent: Intent) {
-        if (dpm(this).isDeviceOwnerApp(packageName)) return show(ShareOutcome.NotChild)
+        val gen = ++generation
+        outcome = null
+        if (dpm(this).isDeviceOwnerApp(packageName)) return show(gen, ShareOutcome.NotChild)
         val url = if (intent.action == Intent.ACTION_SEND) SharedUrl.extract(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)) else null
-        if (url == null) return show(ShareOutcome.NoAddress)
+        if (url == null) return show(gen, ShareOutcome.NoAddress)
         // The call can take seconds (the hub is asked, with a short timeout, before the request is queued).
         worker.execute {
             val result = try { ParentBridgeClient(this).createRequest(url) } catch (_: Exception) { ShareOutcome.Failed }
-            runOnUiThread { show(result) }
+            runOnUiThread { show(gen, result) }
         }
     }
 
-    private fun show(result: ShareOutcome) {
-        outcome = result
+    private fun show(gen: Int, result: ShareOutcome) {
+        if (gen == generation) outcome = result
     }
 
     override fun onDestroy() {

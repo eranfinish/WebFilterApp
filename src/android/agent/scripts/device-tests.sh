@@ -16,13 +16,21 @@ PKG=com.webfilter.agent
 RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
 a() { MSYS_NO_PATHCONV=1 "$ADB" -s "$SERIAL" "$@"; }
 curuser() { a shell am get-current-user | tr -d '[:space:]'; }
+# Wake the screen and dismiss the (PIN-less) keyguard of the current user, or UiAutomator and Compose tests see no window.
+unlock() { # wm dismiss-keyguard does not unlock a secondary user on API 31: swipe up, scaled to the screen
+  local s w h; s=$(a shell wm size | tail -1 | tr -dc '0-9x'); w=${s%x*}; h=${s#*x}
+  # Test emulator only: keep the screen on, or the keyguard returns mid-test and hides the screen under test.
+  a shell svc power stayon true; a shell settings put --user current system screen_off_timeout 1800000
+  a shell input keyevent KEYCODE_WAKEUP; a shell wm dismiss-keyguard; a shell input keyevent 82
+  a shell input swipe $((w / 2)) $((h * 7 / 8)) $((w / 2)) $((h / 5)) 150; sleep 2
+}
 
 case "$SERIAL" in emulator-5580|emulator-5584) echo "refusing to touch $SERIAL"; exit 2;; esac
 
 a install -r -t "$APP" && a install -r -t "$TEST" || exit 1
 a shell dpm set-device-owner $PKG/.admin.AgentAdminReceiver
 
-a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "")" = "0" ] && break; sleep 2; done; sleep 3
+a shell am switch-user 0; for i in $(seq 1 30); do [ "$(curuser)" = "0" ] && break; sleep 2; done; sleep 3; unlock
 echo "== stage 1: user 0 (device owner)"
 a shell am instrument -w -e childName "$NAME" -e class com.webfilter.agent.ParentUserTest,com.webfilter.agent.ParentScreenUiTest,com.webfilter.agent.ParentScreenActionsTest $RUNNER
 
@@ -35,6 +43,5 @@ a shell pm install-existing --user "$CHILD_ID" $PKG.test
 echo "== stage 2: inside the child user"
 a shell am switch-user "$CHILD_ID"
 sleep 8
-# Dismiss the (PIN-less) keyguard of the freshly switched-to user, or UiAutomator cannot inject into it.
-a shell input keyevent 82; a shell input swipe 540 1800 540 600 50; sleep 2
+unlock
 a shell am instrument --user "$CHILD_ID" -w -e class com.webfilter.agent.ChildUserTest,com.webfilter.agent.ChildSettingsUiTest $RUNNER

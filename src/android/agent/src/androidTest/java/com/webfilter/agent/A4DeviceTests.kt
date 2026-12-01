@@ -342,4 +342,20 @@ class ShareActivityDeviceTest {
         c.startActivity(intent)
         assertTrue(device.wait(Until.hasObject(By.text(c.getString(R.string.share_no_address))), 15_000))
     }
+
+    /** A second share while the screen is still open is a new request: its own outcome replaces the first one's. */
+    @Test fun aSecondShareWhileOpenIsHandled() {
+        assumeTrue(inChildUser)
+        fun share(text: String) = c.startActivity(
+            Intent(Intent.ACTION_SEND).setType("text/plain").setClassName(c.packageName, "com.webfilter.agent.share.ShareActivity")
+                .putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        device.wakeUp()
+        share("no address here")
+        assertTrue(device.wait(Until.hasObject(By.text(c.getString(R.string.share_no_address))), 15_000))
+        // A site of its own, so this request is never merged with an earlier one ("already requested").
+        share("https://second-share-${System.currentTimeMillis()}.example.org/")
+        val expected = c.resources.getIdentifier(arg("expectShare") ?: "share_not_paired", "string", c.packageName)
+        assertTrue("the second share's outcome appeared", device.wait(Until.hasObject(By.text(c.getString(expected))), 20_000))
+    }
 }
