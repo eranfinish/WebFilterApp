@@ -9,6 +9,7 @@ import com.webfilter.core.model.Role
 import com.webfilter.core.model.Rule
 import com.webfilter.core.model.RuleAction
 import com.webfilter.core.model.YouTubeMode
+import com.webfilter.core.text.Net
 import com.webfilter.core.urls.DomainPattern
 import com.webfilter.core.urls.CompileResult
 import com.webfilter.core.urls.HostKind
@@ -171,19 +172,63 @@ class ChromePolicyCompiler(
             }
         }
 
+        /**
+         * The path as the parents wrote it, normalized like the engine's path but not lowercased (non-ASCII characters are
+         * percent-encoded with upper-case hex digits, as a browser sends them); null when it is not the engine's path. Chrome
+         * compares paths case-sensitively (checked in real Chrome, 2026-12-01: a filter `/wiki/roblox` blocked `/wiki/roblox` and
+         * let `/wiki/Roblox` and `/wiki/ROBLOX` through), so the spelling of the real page matters.
+         */
+        fun writtenPath(pattern: String, lowercasePath: String): String? {
+            // The same cuts as PatternMatcher.tryCompile/compilePrefix: trim, scheme, then query and fragment, then the host.
+            var text = Net.trim(pattern)
+            for (scheme in listOf("http://", "https://")) {
+                if (text.startsWith(scheme, ignoreCase = true)) { text = text.substring(scheme.length); break }
+            }
+            val cut = text.indexOfFirst { it == '?' || it == '#' }
+            if (cut >= 0) text = text.substring(0, cut)
+            val slash = text.indexOfFirst { it == '/' || it == '\\' }
+            if (slash < 0) return null
+            return UrlNormalizer.normalizePath(text.substring(slash)).takeIf { Net.lowerInvariant(it) == lowercasePath }
+        }
+
+        /**
+         * The spellings a path rule is written in: the parents' spelling, the engine's lowercase path, and each with its `%xx`
+         * escapes in upper case (the engine lowercases them, a browser sends `/wiki/%D7%A9`, not `/wiki/%d7%a9`).
+         */
+        fun pathSpellings(pattern: String, lowercasePath: String): List<String> {
+            val written = writtenPath(pattern, lowercasePath)
+            fun upperEscapes(s: String) = ESCAPE.replace(s) { it.value.uppercase() }
+            return listOfNotNull(written, written?.let(::upperEscapes), upperEscapes(lowercasePath), lowercasePath).distinct()
+        }
+
+        /**
+         * A path rule. The engine matches the path case-insensitively at a segment boundary; Chrome matches a case-sensitive plain
+         * text prefix. The path is written twice, as the parents wrote it and in lowercase (the parents' decision, 2026-12-01).
+         * A block whose path has letters is then [ChromeEnforcement.Partial]: other mixes of case escape Chrome (the tunnel sees
+         * host names only). An allow opens only those two spellings, which is safe.
+         */
         fun translatePrefix(e: Entry, p: PrefixPattern, action: RuleAction) {
             val path = p.path
             fun filter(pathText: String) = ChromeUrlFilter(p.host, p.hostKind, path = pathText)
             if (path == "/") { e.set(listOf(filter("")), ChromeEnforcement.Exact, ChromeFindingReason.Translated); return }
+            val spellings = pathSpellings(e.pattern, path)
+            val cased = path.any { it.lowercaseChar() != it.uppercaseChar() }
             if (action == RuleAction.Block) {
-                if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
-                else e.set(listOf(filter(path)), ChromeEnforcement.Stricter, ChromeFindingReason.PathBlockIsAPrefixInChrome, unverified = true,
-                    note = "The engine stops at a path-segment boundary; Chrome's filter is a plain prefix (checked in real Chrome, 2026-12-01) and also blocks ${path}x. Whether Chrome compares the path case-insensitively is not checked.")
+                val filters = spellings.map(::filter)
+                when {
+                    cased -> e.set(filters, ChromeEnforcement.Partial, ChromeFindingReason.PathCaseSensitiveInChrome,
+                        note = "Chrome compares paths case-sensitively: written as ${spellings.joinToString(" and ")}; other mixes of upper and lower case are not blocked in Chrome.")
+                    path.endsWith("/") -> e.set(filters, ChromeEnforcement.Exact, ChromeFindingReason.Translated)
+                    else -> e.set(filters, ChromeEnforcement.Stricter, ChromeFindingReason.PathBlockIsAPrefixInChrome,
+                        note = "The engine stops at a path-segment boundary; Chrome's filter is a plain prefix (checked in real Chrome, 2026-12-01) and also blocks ${path}x.")
+                }
             } else {
-                if (path.endsWith("/")) e.set(listOf(filter(path)), ChromeEnforcement.Exact, ChromeFindingReason.Translated, unverified = true)
+                val filters = spellings.map(::filter)
+                val caseNote = if (cased) " Chrome compares paths case-sensitively: only ${spellings.joinToString(" and ")} open." else ""
+                if (path.endsWith("/")) e.set(filters, if (cased) ChromeEnforcement.Stricter else ChromeEnforcement.Exact, ChromeFindingReason.Translated, note = caseNote.trim())
                 else {
-                    e.set(listOf(filter(path)), ChromeEnforcement.Wider, ChromeFindingReason.PathAllowAlsoOpensSiblings,
-                        note = "Chrome's prefix also opens ${path}x (paths of this host that continue $path without a '/').")
+                    e.set(filters, ChromeEnforcement.Wider, ChromeFindingReason.PathAllowAlsoOpensSiblings,
+                        note = "Chrome's prefix also opens ${path}x (paths of this host that continue $path without a '/').$caseNote")
                     e.opensSiblings = true
                 }
             }
@@ -282,6 +327,9 @@ class ChromePolicyCompiler(
                 val allows = allowFilters()
                 if (allows.isEmpty()) return
                 val model = ChromeUrlFilterModel(blocks, allows)
+                // The engine's rules ignore case: the block that should have won is found as if Chrome ignored case too. Without
+                // it, an allow `/Foo/` that opens `/Foo/bar` past a block `/foo/bar` would be charged to `*` and dropped.
+                val anyCase = ChromeUrlFilterModel(blocks, allows, pathCaseSensitive = false)
                 val leaks = LinkedHashMap<ChromeUrlFilter, MutableSet<ChromeUrlFilter>>()
                 for (url in probes(blocks, allows)) {
                     if (engineAllows(url)) continue
@@ -289,7 +337,8 @@ class ChromePolicyCompiler(
                     if (verdict.blocked) continue
                     // The one widening that is accepted: a page approval opening its sibling paths. Any other URL is a leak.
                     if (verdict.decidingAllows.all { opensAsSibling(it, url) }) continue
-                    for (a in verdict.decidingAllows) leaks.getOrPut(a) { LinkedHashSet() }.addAll(verdict.strongestBlocks)
+                    val shouldWin = anyCase.evaluate(url).strongestBlocks.ifEmpty { verdict.strongestBlocks }
+                    for (a in verdict.decidingAllows) leaks.getOrPut(a) { LinkedHashSet() }.addAll(shouldWin)
                 }
                 if (leaks.isEmpty()) return
 
@@ -378,5 +427,7 @@ class ChromePolicyCompiler(
          * verified on a device. Entries beyond it are reported, never silently dropped.
          */
         const val MAX_ENTRIES_PER_LIST = 1000
+
+        private val ESCAPE = Regex("%[0-9a-fA-F]{2}")
     }
 }

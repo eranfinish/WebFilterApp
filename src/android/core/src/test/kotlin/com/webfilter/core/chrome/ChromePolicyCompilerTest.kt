@@ -62,32 +62,82 @@ class ChromePolicyCompilerTest {
     }
 
     @Test
-    fun path_block_without_trailing_slash_is_stricter_and_depends_on_the_prefix_assumption() {
+    fun a_path_block_with_letters_is_partial_because_chrome_compares_the_path_case_sensitively() {
+        // Checked in real Chrome (2026-12-01): a lowercase filter let /wiki/Roblox and /wiki/ROBLOX through.
         val f = Fixture(rules = listOf(block("r", PatternType.Prefix, "reddit.com/r/learn")))
         table("prefix block reddit.com/r/learn", f, mapOf(
             "https://reddit.com/r/learn" to "same", "https://www.reddit.com/r/learn/top?x=1" to "same", "https://reddit.com/r/learn?x=1" to "same",
-            "https://reddit.com/r/learnmore" to "stricter", "https://reddit.com/r/other" to "same", "https://reddit.com/" to "same"))
+            "https://reddit.com/r/learnmore" to "stricter", "https://reddit.com/r/other" to "same", "https://reddit.com/" to "same",
+            "https://reddit.com/R/LEARN" to "LOOSER"))
         val finding = f.finding("r")
-        assertEquals(ChromeEnforcement.Stricter, finding.enforcement)
-        assertEquals(ChromeFindingReason.PathBlockIsAPrefixInChrome, finding.reason)
-        assertTrue(finding.dependsOnUnverifiedChrome)
-        // If Chrome matched the path exactly instead, the subtree would escape: that is what the flag stands for.
-        assertFalse(f.chromeBlocks("https://reddit.com/r/learn/top", pathPrefix = false, pathCaseSensitive = false))
-        // If Chrome compared paths case-sensitively, an upper-case path would escape.
-        assertFalse(f.chromeBlocks("https://reddit.com/R/LEARN", pathPrefix = true, pathCaseSensitive = true))
-        assertTrue(f.chromeBlocks("https://reddit.com/R/LEARN"))
+        assertEquals(ChromeEnforcement.Partial, finding.enforcement)
+        assertEquals(ChromeFindingReason.PathCaseSensitiveInChrome, finding.reason)
+        assertFalse(finding.dependsOnUnverifiedChrome)
+        assertTrue(finding in f.compilation.unenforcedBlocks, "reported, so the parents can be told")
+        assertTrue(explainedLooser(f.decider.url(f.view, "kid", "https://reddit.com/R/LEARN", NOW), f.compilation, f.urls.tryNormalize("https://reddit.com/R/LEARN")))
     }
 
     @Test
-    fun path_block_with_trailing_slash_and_root_path_block_are_exact() {
-        val f = Fixture(rules = listOf(block("a", PatternType.Prefix, "reddit.com/r/learn/"), block("b", PatternType.Prefix, "example.com/")))
-        table("prefix blocks with slash", f, mapOf(
-            "https://reddit.com/r/learn/" to "same", "https://reddit.com/r/learn/x" to "same", "https://reddit.com/r/learn" to "same", "https://reddit.com/r/learnmore" to "same",
-            "https://example.com/anything" to "same", "https://sub.example.com/" to "same"))
+    fun a_path_rule_is_written_as_the_parents_wrote_it_and_in_lowercase() {
+        // The parents' decision of 2026-12-01: the page's real spelling is blocked in Chrome, and so is the lowercase one.
+        val f = Fixture(rules = listOf(block("r", PatternType.Prefix, "en.wikipedia.org/wiki/Roblox")))
+        assertEquals(listOf("en.wikipedia.org/wiki/Roblox", "en.wikipedia.org/wiki/roblox"), f.finding("r").filters)
+        table("block wikipedia /wiki/Roblox", f, mapOf(
+            "https://en.wikipedia.org/wiki/Roblox" to "same", "https://en.wikipedia.org/wiki/roblox" to "same",
+            "https://en.wikipedia.org/wiki/Tablet_computer" to "same", "https://en.wikipedia.org/wiki/ROBLOX" to "LOOSER"))
+        // An approval keeps the page's spelling too, so a page with capitals opens.
+        val g = Fixture(mode = FilterMode.Allowlist, rules = listOf(allow("a", PatternType.Prefix, "en.wikipedia.org/wiki/Roblox")))
+        assertEquals(listOf("en.wikipedia.org/wiki/Roblox", "en.wikipedia.org/wiki/roblox"), g.finding("a").filters)
+        assertFalse(g.chromeBlocks("https://en.wikipedia.org/wiki/Roblox"))
+        assertTrue(g.chromeBlocks("https://en.wikipedia.org/wiki/ROBLOX"), "other spellings stay closed: safe")
+    }
+
+    @Test
+    fun a_hebrew_path_is_written_with_the_escapes_a_browser_sends() {
+        // The engine's path is percent-encoded and lowercased (/wiki/%d7%a8...); Chrome sees /wiki/%D7%A8... and compares case-sensitively.
+        val f = Fixture(rules = listOf(block("r", PatternType.Prefix, "he.wikipedia.org/wiki/רובלוקס")))
+        val upper = "/wiki/%D7%A8%D7%95%D7%91%D7%9C%D7%95%D7%A7%D7%A1"
+        assertEquals(listOf("he.wikipedia.org$upper", "he.wikipedia.org${upper.lowercase()}"), f.finding("r").filters)
+        table("block a Hebrew wiki page", f, mapOf(
+            "https://he.wikipedia.org/wiki/רובלוקס" to "same", "https://he.wikipedia.org$upper" to "same",
+            "https://he.wikipedia.org/wiki/רובלוקס/x" to "same", "https://he.wikipedia.org/wiki/שלום" to "same"))
+        // Typed already encoded, in either case, it is the same page.
+        val g = Fixture(rules = listOf(block("r", PatternType.Prefix, "https://he.wikipedia.org${upper.lowercase()}")))
+        assertEquals(f.finding("r").filters.toSet(), g.finding("r").filters.toSet())
+        assertFalse(g.chromeBlocks("https://he.wikipedia.org/wiki/שלום"))
+        assertTrue(g.chromeBlocks("https://he.wikipedia.org/wiki/רובלוקס"))
+    }
+
+    @Test
+    fun the_parents_spelling_survives_backslashes_and_dot_segments() {
+        val f = Fixture(rules = listOf(block("r", PatternType.Prefix, "en.wikipedia.org\\wiki\\x\\..\\Roblox")))
+        assertEquals(listOf("en.wikipedia.org/wiki/Roblox", "en.wikipedia.org/wiki/roblox"), f.finding("r").filters)
+    }
+
+    @Test
+    fun an_allow_in_another_spelling_does_not_open_a_page_a_more_specific_block_covers() {
+        // Allowlist mode: the allow is written as /Foo/ and /foo/, the block as /foo/bar. Chrome's /Foo/ would open /Foo/bar,
+        // which the engine blocks (the block ignores case). The compiler adds /Foo/bar to the block instead of dropping the allow.
+        val f = Fixture(mode = FilterMode.Allowlist, rules = listOf(
+            allow("a", PatternType.Prefix, "example.com/Foo/"), block("b", PatternType.Prefix, "example.com/foo/bar")))
+        table("allow /Foo/ with block /foo/bar", f, mapOf(
+            "https://example.com/Foo/bar" to "same", "https://example.com/foo/bar" to "same", "https://example.com/Foo/bar/x" to "same",
+            "https://example.com/Foo/x" to "same", "https://example.com/foo/x" to "same", "https://example.com/" to "same"))
+        assertEquals(listOf("example.com/Foo/", "example.com/foo/"), f.finding("a").filters)
+        assertContains(f.finding("b").filters, "example.com/Foo/bar")
+    }
+
+    @Test
+    fun path_blocks_without_letters_keep_their_old_classification() {
+        val f = Fixture(rules = listOf(block("a", PatternType.Prefix, "example.org/2024/"), block("b", PatternType.Prefix, "example.com/"),
+            block("c", PatternType.Prefix, "example.net/123")))
+        table("prefix blocks without letters", f, mapOf(
+            "https://example.org/2024/" to "same", "https://example.org/2024/x" to "same", "https://example.org/2024" to "same",
+            "https://example.com/anything" to "same", "https://sub.example.com/" to "same", "https://example.net/1234" to "stricter"))
         assertEquals(ChromeEnforcement.Exact, f.finding("a").enforcement)
-        assertTrue(f.finding("a").dependsOnUnverifiedChrome)
         assertEquals(ChromeEnforcement.Exact, f.finding("b").enforcement)
-        assertFalse(f.finding("b").dependsOnUnverifiedChrome)
+        assertEquals(ChromeEnforcement.Stricter, f.finding("c").enforcement)
+        assertEquals(ChromeFindingReason.PathBlockIsAPrefixInChrome, f.finding("c").reason)
     }
 
     @Test

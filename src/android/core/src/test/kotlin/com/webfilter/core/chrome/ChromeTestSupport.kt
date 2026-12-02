@@ -79,8 +79,8 @@ fun ChromeFinding.reaches(url: com.webfilter.core.urls.NormalizedUrl): Boolean =
 
 /**
  * The engine blocks [url] and Chrome does not: acceptable only when the rule that blocks it is reported as not enforceable, or as
- * partial AND its own filters do not reach the URL (the gap the report names). A partial rule whose filters reach the URL but lose
- * to an allow is a leak, not a reported gap.
+ * partial AND its own filters do not reach the URL AND no allow decides it in Chrome (the gap the report names). A partial rule
+ * whose filters reach the URL but lose to an allow, or a URL an allow opens past it, is a leak, not a reported gap.
  */
 fun explainedLooser(engine: com.webfilter.core.decisions.DecisionResult, c: ChromeCompilation, url: com.webfilter.core.urls.NormalizedUrl?): Boolean {
     // The accepted widening of a page approval: Chrome also opens the sibling paths of the approved page on that host.
@@ -98,7 +98,12 @@ fun explainedLooser(engine: com.webfilter.core.decisions.DecisionResult, c: Chro
     if (engine.reason == com.webfilter.core.decisions.ReasonCode.BlockedIpLiteral)
         return c.findings.any { it.reason == ChromeFindingReason.IpLiteralGateNotExpressible && it.enforcement == ChromeEnforcement.NotEnforceable }
     val id = engine.ruleId ?: return false
+    // A partial rule names a gap where nothing in Chrome blocks the URL. If an allow decides it instead, the allow opened it: a leak.
+    val openedByAnAllow = url != null && c.policies.let { p ->
+        ChromeUrlFilterModel(p.urlBlocklist.map { ChromeUrlFilter.parse(it)!! }, p.urlAllowlist.map { ChromeUrlFilter.parse(it)!! }).evaluate(url).decidingAllows.isNotEmpty()
+    }
     return c.findings.any { f ->
-        f.ruleId == id && (f.enforcement == ChromeEnforcement.NotEnforceable || (f.enforcement == ChromeEnforcement.Partial && url != null && !f.reaches(url)))
+        f.ruleId == id && (f.enforcement == ChromeEnforcement.NotEnforceable ||
+            (f.enforcement == ChromeEnforcement.Partial && url != null && !f.reaches(url) && !openedByAnAllow))
     }
 }

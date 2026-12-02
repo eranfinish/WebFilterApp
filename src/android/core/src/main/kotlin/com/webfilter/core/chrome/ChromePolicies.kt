@@ -39,6 +39,12 @@ enum class ChromeFindingReason {
     PathBlockIsAPrefixInChrome,
 
     /**
+     * A path block whose path has letters: Chrome compares paths case-sensitively (checked in real Chrome, 2026-12-01), the engine
+     * does not. The path is written as the parents wrote it and in lowercase; other mixes of case are not blocked in Chrome.
+     */
+    PathCaseSensitiveInChrome,
+
+    /**
      * A path allow `host/path` is written as is. Chrome's path filter is a plain text prefix (checked in real Chrome on
      * 2026-12-01: an allow `tiktok.com/explore` opened `/explore`, `/explore/x` and `/explorex`, not `/exploration`), so it
      * also opens the sibling paths that continue `path` without a `/`. Writing `host/path/` instead would keep the page

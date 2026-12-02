@@ -17,6 +17,7 @@
 //   requests  -> "REQUESTS <json>"       every access request
 //   approve <requestId> [host|page] [minutes]  -> "APPROVED <id> before_ms=<ms> after_ms=<ms>"   a parent approves it
 //   rules     -> "RULES <json>"          every site rule: id, member, pattern, action, expiresAt
+//   addrule <id> <member> <domain|prefix|wildcard> <allow|block> <pattern> [minutes] -> "ADDED <id> version=<n> expiresAt=<ms>"
 //   unapprove <ruleId>  -> "UNAPPROVED version=<n>"   removes the rule an approval created
 //   quit
 
@@ -24,6 +25,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WebFilter.Core.Engine;
+using WebFilter.Core.Model;
 using WebFilter.Service;
 using WebFilter.Service.Hub;
 using WebFilter.Service.Mapping;
@@ -107,6 +109,14 @@ while ((line = Console.ReadLine()) is not null)
                 id = r.Id, member = r.MemberId, pattern = r.Pattern, action = r.Action.ToString(), expiresAt = r.ExpiresAt,
             }).ToList())));
             break;
+        case "addrule": // addrule <id> <member> <domain|prefix|wildcard> <allow|block> <pattern> [minutes]: a parent's rule on the rules screen
+        {
+            var a = parts[1].Split(' ');
+            var rule = new Rule(a[0], a[1], a[4], Enum.Parse<PatternType>(a[2], true), Enum.Parse<RuleAction>(a[3], true),
+                ExpiresAt: a.Length > 5 ? DateTimeOffset.UtcNow.AddMinutes(int.Parse(a[5])) : null);
+            Console.WriteLine($"ADDED {a[0]} version={family.WithHub((hub, now) => { hub.AddRule(rule, now); return hub.Version; })} expiresAt={rule.ExpiresAt?.ToUnixTimeMilliseconds()}");
+            break;
+        }
         case "unapprove": // unapprove <ruleId>: removes an approval's rule again (to repeat a measurement with the same site)
             Console.WriteLine($"UNAPPROVED version={family.WithHub((hub, now) => { hub.RemoveRule(parts[1], now); return hub.Version; })}");
             break;
