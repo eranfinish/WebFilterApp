@@ -15,7 +15,9 @@ import androidx.compose.ui.res.stringResource
 import com.webfilter.agent.R
 import com.webfilter.agent.admin.dpm
 import com.webfilter.agent.bridge.ParentBridgeClient
+import com.webfilter.agent.child.ChildRuntime
 import com.webfilter.agent.ui.HebrewRtl
+import java.time.Instant
 import java.util.concurrent.Executors
 
 /**
@@ -65,6 +67,12 @@ class ShareActivity : ComponentActivity() {
         // The call can take seconds (the hub is asked, with a short timeout, before the request is queued).
         worker.execute {
             val result = try { ParentBridgeClient(this).createRequest(url) } catch (_: Exception) { ShareOutcome.Failed }
+            // A request on its way to the parents: the page is remembered so that its approval can be announced (Chrome does
+            // not reload its block page by itself). A page the policy already opens is not waited for.
+            if (result == ShareOutcome.Sent || result == ShareOutcome.Merged || result == ShareOutcome.Queued) try {
+                val open = ChildRuntime.enforcer(this).engine?.explainUrl(url, Instant.now())?.isAllowed == true
+                if (!open) ApprovalNotifier.remember(this, url)
+            } catch (_: Exception) { }
             runOnUiThread { show(gen, result) }
         }
     }

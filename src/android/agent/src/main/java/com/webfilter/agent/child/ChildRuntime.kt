@@ -10,6 +10,7 @@ import com.webfilter.agent.bridge.ParentBridgeClient
 import com.webfilter.agent.chrome.ChromeApplier
 import com.webfilter.agent.chrome.ChromePolicySources
 import com.webfilter.agent.engine.AndroidIcuIdnMapper
+import com.webfilter.agent.share.ApprovalNotifier
 import com.webfilter.agent.model.AccountId
 import com.webfilter.agent.vpn.TunnelVpnService
 import com.webfilter.core.urls.UrlNormalizer
@@ -60,6 +61,7 @@ object ChildRuntime {
         val app = context.applicationContext
         worker.execute {
             try {
+                ApprovalNotifier.allowNotifications(app)
                 val e = enforcer(app)
                 afterApply(app, e.start())
                 synchronized(this) {
@@ -112,6 +114,11 @@ object ChildRuntime {
             TunnelVpnService.reloadVeto(context)
         } catch (t: Throwable) {
             Log.w(TAG, "veto reload not sent: ${t.javaClass.simpleName}")
+        }
+        try {
+            ApprovalNotifier.check(context, enforcer(context).engine)
+        } catch (t: Throwable) {
+            Log.w(TAG, "approval check failed: ${t.javaClass.simpleName}")
         }
         val soon = if (enforcer(context).engine?.hasTimeRules == true) Instant.now().plusSeconds(TIME_RULES_TICK_SECONDS) else null
         scheduleRefresh(context, listOfNotNull(next, soon).minOrNull())

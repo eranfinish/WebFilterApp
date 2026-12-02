@@ -16,6 +16,13 @@ enum class ChromeEnforcement {
 
     /** Chrome cannot express the rule at all: a block rule that Chrome does not enforce. The tunnel's host veto may still catch it. */
     NotEnforceable,
+
+    /**
+     * Chrome opens more than the engine, by the parents' decision (2026-12-01): an approved page `host/path` is written as the
+     * plain prefix Chrome understands, so it also opens the same host's paths that continue `path` without a `/`
+     * (`/explore` also opens `/explorex`). Only that; any other URL it would open beyond the engine is still narrowed or dropped.
+     */
+    Wider,
 }
 
 enum class ChromeFindingReason {
@@ -28,11 +35,22 @@ enum class ChromeFindingReason {
     /** `*.example.com` blocks the subdomains only; Chrome's `example.com` also blocks `example.com` itself. */
     WildcardBlockWidenedToBaseHost,
 
-    /** A path block `host/path`: the engine stops at a segment boundary, Chrome's filter is a plain prefix (assumed, see the model). */
+    /** A path block `host/path`: the engine stops at a segment boundary, Chrome's filter is a plain prefix (checked in real Chrome, 2026-12-01; the path's case is not). */
     PathBlockIsAPrefixInChrome,
 
-    /** A path allow `host/path`: only `host/path/...` is written, so Chrome does not open `host/path` itself. */
-    PathAllowNeedsTrailingSlash,
+    /**
+     * A path block whose path has letters: Chrome compares paths case-sensitively (checked in real Chrome, 2026-12-01), the engine
+     * does not. The path is written as the parents wrote it and in lowercase; other mixes of case are not blocked in Chrome.
+     */
+    PathCaseSensitiveInChrome,
+
+    /**
+     * A path allow `host/path` is written as is. Chrome's path filter is a plain text prefix (checked in real Chrome on
+     * 2026-12-01: an allow `tiktok.com/explore` opened `/explore`, `/explore/x` and `/explorex`, not `/exploration`), so it
+     * also opens the sibling paths that continue `path` without a `/`. Writing `host/path/` instead would keep the page
+     * the parents approved closed, which is what a page approval is for.
+     */
+    PathAllowAlsoOpensSiblings,
 
     RegexBlockNotExpressible,
     RegexAllowNotExpressible,

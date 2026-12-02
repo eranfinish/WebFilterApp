@@ -60,8 +60,10 @@ class CrossUserConnection private constructor(private val context: Context, priv
         fun open(context: Context, service: Class<*>, target: UserHandle): CrossUserConnection? {
             val latch = CountDownLatch(1)
             var bound: IBinder? = null
+            val asked = System.currentTimeMillis()
             val conn = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                    android.util.Log.i(com.webfilter.agent.admin.TAG, "bridge: ${name.shortClassName} in $target connected ${System.currentTimeMillis() - asked} ms after the bind")
                     bound = service
                     latch.countDown()
                 }

@@ -45,11 +45,11 @@ for r in json.loads(sys.stdin.read() or '[]'):
   [ -n "$ID" ] || { echo "the request never reached the hub"; kill $WAITPID 2>/dev/null; continue; }
   echo "request reached the hub: $ID"
   sleep 2
-  echo "approve $ID host" >> "$HUB/cmd.txt"
+  echo "approve $ID host ${APPROVE_MINUTES:-}" >> "$HUB/cmd.txt"
   for i in $(seq 1 40); do grep -q "^APPROVED $ID" "$HUB/hub.log" && break; sleep 0.25; done
-  BEFORE=$(grep "^APPROVED $ID" "$HUB/hub.log" | sed -E 's/.*before_ms=([0-9]+).*/\1/')
+  BEFORE=$(grep "^APPROVED $ID" "$HUB/hub.log" | tail -1 | sed -E 's/.*before_ms=([0-9]+).*/\1/')
   wait $WAITPID
-  a logcat -d -s WFE2E WFAgent > "$OUT/e2e-log-$SITE.txt"
+  a logcat -d -s WFE2E WFAgent WFTunnel ActivityManager:W > "$OUT/e2e-log-$SITE.txt"
   TLS=$(grep -o 'tls_opens_ms=[0-9]*' "$OUT/e2e-log-$SITE.txt" | head -1 | cut -d= -f2)
   CHROME=$(grep -o 'chrome_policy_allows_ms=[0-9]*' "$OUT/e2e-log-$SITE.txt" | head -1 | cut -d= -f2)
   if [ -n "$TLS" ] && [ -n "$BEFORE" ]; then

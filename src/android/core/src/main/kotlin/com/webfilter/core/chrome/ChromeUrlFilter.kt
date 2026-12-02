@@ -42,8 +42,19 @@ data class ChromeUrlFilter(
         val MatchAll = ChromeUrlFilter("")
 
         /**
-         * The filter that matches exactly the URLs both [a] and [b] match, as far as one filter can say it (a path is the longer of
-         * two prefix-compatible paths, the queries are united), or null when no URL matches both. The more specific host wins.
+         * True when [path] continues [filter]'s path without a `/` (`/explorex` for `/explore`): a URL the plain prefix matches
+         * but the engine's segment-bounded prefix does not. False for a filter whose path is empty or ends with `/`.
+         */
+        fun isSiblingPath(filter: ChromeUrlFilter, path: String): Boolean {
+            val p = filter.path
+            return p.isNotEmpty() && !p.endsWith("/") && path.length > p.length && path.startsWith(p) && path[p.length] != '/'
+        }
+
+        /**
+         * The filter that matches the URLs [a] matches in Chrome and [b] matches as the engine reads it, as far as one filter can
+         * say it, or null when there are none. The more specific host wins and the queries are united. The path is the longer of
+         * two paths that are prefixes of each other ignoring case (the engine's rules ignore case, Chrome's filters do not), kept
+         * in [a]'s spelling over [a]'s length: an allow `/Foo/` and a block `/foo/bar` give `/Foo/bar`, which Chrome's allow opens.
          */
         internal fun intersect(a: ChromeUrlFilter, b: ChromeUrlFilter): ChromeUrlFilter? {
             if (a.matchesAll) return b
@@ -57,7 +68,7 @@ data class ChromeUrlFilter(
             val exact = if (sameHost) a.exactHost || b.exactHost else longer.exactHost
             val path = when {
                 a.path.startsWith(b.path, ignoreCase = true) -> a.path
-                b.path.startsWith(a.path, ignoreCase = true) -> b.path
+                b.path.startsWith(a.path, ignoreCase = true) -> a.path + b.path.substring(a.path.length)
                 else -> return null
             }
             val port = if (a.port != null && b.port != null && a.port != b.port) return null else a.port ?: b.port
@@ -108,9 +119,9 @@ data class ChromeUrlFilter(
  * a port in the filter scopes it, a `?key=value` filter matches the exact pair in any order and position (`udm=21` does
  * not match `udm=2`).
  *
- * What is ASSUMED here and not proved: how a path filter matches ([pathPrefix]: plain string prefix, from Chromium's
- * documentation; the spike's URLs could not tell prefix from exact) and whether it is case-sensitive
- * ([pathCaseSensitive]); that a filter without a leading dot never beats one with it only when it is less specific.
+ * Checked in real Chrome on the tablet emulator (2026-12-01): a path filter is a plain, case-sensitive text prefix
+ * ([pathPrefix], [pathCaseSensitive]; `tiktok.com/explore` matched `/explorex`, `/wiki/roblox` did not match `/wiki/Roblox`).
+ * ASSUMED and not proved: that a filter without a leading dot never beats one with it only when it is less specific.
  *
  * Precedence is deliberately pessimistic towards the blocks: a block wins only when it is at least as specific as every
  * matching allow in every dimension (exact host, host length, path length, query pairs) and strictly more specific in one;
@@ -121,7 +132,7 @@ class ChromeUrlFilterModel(
     blocks: List<ChromeUrlFilter>,
     allows: List<ChromeUrlFilter>,
     private val pathPrefix: Boolean = true,
-    private val pathCaseSensitive: Boolean = false,
+    private val pathCaseSensitive: Boolean = true,
 ) {
     /** The filters of the verdict that decided it, for diagnostics and for fixing a compilation. */
     class Verdict(val blocked: Boolean, val matchingBlocks: List<ChromeUrlFilter>, val matchingAllows: List<ChromeUrlFilter>) {

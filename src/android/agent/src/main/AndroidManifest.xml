@@ -11,6 +11,8 @@
     <!-- A4 integration: hub sync and QR pairing. The camera is optional: the code can be typed. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A page the child asked for was approved: the notification that opens it (granted by us as profile owner). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Package visibility (targetSdk 30+): needed to see Chrome for setUninstallBlocked. -->
