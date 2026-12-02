@@ -31,6 +31,8 @@ curuser() { a shell am get-current-user | tr -d '[:space:]'; }
 unlock() { # wm dismiss-keyguard does not unlock a secondary user on API 31: swipe up, scaled to the screen
   local s w h; s=$(a shell wm size | tail -1 | tr -dc '0-9x'); w=${s%x*}; h=${s#*x}
   # Test emulator only: keep the screen on, or the keyguard returns mid-test and hides the screen under test.
+  # stayon only holds on power, and an emulator can report that it is unplugged: simulate AC power (an emulator only).
+  a shell dumpsys battery set ac 1
   a shell svc power stayon true; a shell settings put --user current system screen_off_timeout 1800000
   a shell input keyevent KEYCODE_WAKEUP; a shell wm dismiss-keyguard; a shell input keyevent 82
   a shell input swipe $((w / 2)) $((h * 7 / 8)) $((w / 2)) $((h / 5)) 150; sleep 2
@@ -88,7 +90,8 @@ a shell am switch-user "$CHILD_ID"; for i in $(seq 1 30); do [ "$(a shell am get
 ")" = "$CHILD_ID" ] && break; sleep 2; done; sleep 8
 unlock
 # By default the device is not paired: the child is told so. With a real hub paired in S3 and the child's account linked
-# by a parent, pass -e expectShare share_sent through EXPECT_SHARE.
+# by a parent, pass -e expectShare share_sent through EXPECT_SHARE; to rerun within the hour, EXPECT_SHARE=share_sent,share_rate_limited
+# (the hub limits a child's requests per hour, approved ones included). Each run shares new sites, so none is merged.
 run "--user $CHILD_ID" "-e expectShare ${EXPECT_SHARE:-share_not_paired}" "$T.ShareActivityDeviceTest"
 a shell am switch-user 0; for i in $(seq 1 30); do [ "$(a shell am get-current-user | tr -d "
 ")" = "0" ] && break; sleep 2; done
