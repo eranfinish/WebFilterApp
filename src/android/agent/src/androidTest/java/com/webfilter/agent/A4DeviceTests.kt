@@ -321,17 +321,36 @@ class ShareActivityDeviceTest {
     private val c = context()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-    /** `-e expectShare share_sent` (a string resource name); default: the device is not paired, so the child is told so. */
+    /**
+     * The outcomes [expectShare] accepts: `-e expectShare share_sent` (string resource names, comma-separated); default: the device
+     * is not paired, so the child is told so. Against a real hub, `share_sent,share_rate_limited` keeps a rerun within the hour
+     * passing: the hub counts every request of the hour, approved ones too, and its "too many" answer also proves the request
+     * reached it for a linked child.
+     */
+    private fun expectedOutcomes(): List<String> = (arg("expectShare") ?: "share_not_paired").split(',').map { name ->
+        val id = c.resources.getIdentifier(name.trim(), "string", c.packageName)
+        assertTrue("unknown string $name", id != 0)
+        c.getString(id)
+    }
+
+    private fun anyOutcomeAppears(texts: List<String>, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (texts.any { device.hasObject(By.text(it)) }) return true
+            Thread.sleep(250)
+        }
+        return false
+    }
+
     @Test fun sharingAnAddressShowsTheOutcomeInHebrew() {
         assumeTrue(inChildUser)
-        val expected = arg("expectShare") ?: "share_not_paired"
-        val resId = c.resources.getIdentifier(expected, "string", c.packageName)
-        assertTrue("unknown string $expected", resId != 0)
+        val expected = expectedOutcomes()
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain").setClassName(c.packageName, "com.webfilter.agent.share.ShareActivity")
-            .putExtra(Intent.EXTRA_TEXT, "דף לדוגמה\nhttps://www.example.com/page?x=1").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // A site of its own each run: against a real hub, the last run's request may still be pending ("already requested").
+            .putExtra(Intent.EXTRA_TEXT, "דף לדוגמה\nhttps://share-${System.currentTimeMillis()}.example.com/page?x=1").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         device.wakeUp()
         c.startActivity(intent)
-        assertTrue("the outcome text appeared", device.wait(Until.hasObject(By.text(c.getString(resId))), 20_000))
+        assertTrue("the outcome text appeared", anyOutcomeAppears(expected, 20_000))
     }
 
     @Test fun sharingTextWithoutAnAddressSaysSo() {
@@ -355,7 +374,6 @@ class ShareActivityDeviceTest {
         assertTrue(device.wait(Until.hasObject(By.text(c.getString(R.string.share_no_address))), 15_000))
         // A site of its own, so this request is never merged with an earlier one ("already requested").
         share("https://second-share-${System.currentTimeMillis()}.example.org/")
-        val expected = c.resources.getIdentifier(arg("expectShare") ?: "share_not_paired", "string", c.packageName)
-        assertTrue("the second share's outcome appeared", device.wait(Until.hasObject(By.text(c.getString(expected))), 20_000))
+        assertTrue("the second share's outcome appeared", anyOutcomeAppears(expectedOutcomes(), 20_000))
     }
 }
